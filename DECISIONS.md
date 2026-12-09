@@ -4617,3 +4617,34 @@ pass, and naming the directory itself is fine. It was checked against a
 planted file carrying one of each. Names, correspondence and judgements of
 people cannot be matched by a pattern, so that half stays a rule for whoever
 writes the text.
+
+## 2026-12-09 — `basic` floors Python, because two of its tools do not
+
+The weekly run on 2026-12-07 failed `build (basic, ubuntu-latest)` and
+`demo (ubuntu-latest)` on one cause. conda-forge published a curl 8.23.0
+build linking OpenSSL 4 that day. Every Python 3 build still requires
+`openssl <4`. treecluster 1.0.5 and treeswift 1.1.51 depend on a bare
+`python`, and conda-forge still serves `python-1.6-0`, a 2016 upload with no
+dependencies. The solver kept the newest curl, which is asked for directly,
+and satisfied `python` with 1.6. `TreeCluster.py --version` gave
+`SyntaxError: invalid syntax`. The arm runner passed only because the
+OpenSSL 4 curl had no linux-aarch64 build yet.
+
+**`BASIC_ENV` now carries `conda-forge::python>=3.10`.** It is a floor that
+excludes that package, not a measured minimum. A dry-run solve for linux-64,
+from this laptop with `CONDA_SUBDIR=linux-64` on 2026-12-09, gave
+`python-1.6-0` and `openssl-4.1.1` without it, and `python-3.15.2` and
+`openssl-3.6.5` with it. `test_basic_floors_python_at_3` keeps it there. It is a `conda-forge::`
+spec, so `test_every_tool_carries_a_minimum_version` would not have asked
+for it.
+
+**Only `basic` gets one.** Across the same run's 14 locks, every other
+environment on every platform got a Python between 3.11 and 3.15. Whether
+their tools' own dependencies would hold that through a drift like this one
+was not checked. Add a floor to another environment when a lock shows it
+taking an ancient Python.
+
+**The `demo` and `gtdbtk` jobs now print the tool logs when they fail.**
+Snakemake's error names the log file and nothing more, and the runner is gone
+by the time anyone reads it. This time the error came from the `build` job's
+version check, which happened to call the same script.

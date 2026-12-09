@@ -355,6 +355,18 @@ def test_every_tool_carries_a_minimum_version():
             assert ">=" in spec, f"{tool.name}: {spec} has no minimum version"
 
 
+def test_basic_floors_python_at_3():
+    """treecluster and treeswift depend on a bare `python`, and conda-forge
+    still serves `python-1.6-0`, which has no dependencies of its own. On
+    2026-12-07 a curl build linking OpenSSL 4 left no Python 3 that fit, the
+    linux-64 solve took 1.6, and `TreeCluster.py` failed with a SyntaxError.
+    """
+    conda = next(t for t in CATALOGUE if t.name == "treecluster").conda
+    floors = [re.fullmatch(r"conda-forge::python>=(\d+)(\.\d+)*", s)
+              for s in conda]
+    assert any(m and int(m.group(1)) >= 3 for m in floors), conda
+
+
 # --- database downloads -------------------------------------------
 
 def test_every_database_declares_how_to_fetch_itself():

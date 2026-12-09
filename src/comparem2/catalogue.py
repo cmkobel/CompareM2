@@ -75,6 +75,13 @@ BASIC_ENV = (
     "bioconda::snp-dists>=1.2.0",
     "bioconda::fasttree>=2.2.0",
     "bioconda::treecluster>=1.0.5",
+    # treecluster and treeswift ask for a bare `python`, and conda-forge still
+    # serves `python-1.6`, a 2016 upload with no dependencies, which satisfies
+    # it. On 2026-12-07 a curl build linking OpenSSL 4 left no Python 3 that
+    # fit, and the linux-64 solve took 1.6: `TreeCluster.py` gave a
+    # SyntaxError. This floor excludes that package; it is not a measured
+    # minimum. Python 3.15.2 is what ran treecluster in CI on 2026-11-23.
+    "conda-forge::python>=3.10",
     # For the two database fetches that are a plain URL. Present on any Linux,
     # declared because a rule gets exactly the environment it asks for.
     "conda-forge::curl",

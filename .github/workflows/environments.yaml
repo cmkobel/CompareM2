@@ -144,6 +144,16 @@ jobs:
       - name: Check the duplicate pair and the re-run
         run: python tests/environments/check.py demo "$RUNNER_TEMP/demo" --rerun-log "$RUNNER_TEMP/rerun.log"
 
+      # Snakemake's error names the log and nothing else, and the runner is
+      # gone by the time anyone reads it. On 2026-12-07 treecluster failed here
+      # and its SyntaxError had to be found from the `build` job instead.
+      - name: Print the tool logs
+        if: failure()
+        run: |
+          find "$RUNNER_TEMP/demo/logs" -type f -name '*.log' 2>/dev/null | sort | while read -r f; do
+            echo "::group::$f"; cat "$f"; echo "::endgroup::"
+          done
+
   gtdbtk:
     # GTDB-Tk through the pipeline, against a trimmed reference package: 40 MB
     # instead of 60.8 GB. It holds five species, so it classifies the four test
@@ -188,6 +198,13 @@ jobs:
 
       - name: Check the classification
         run: python tests/environments/check.py gtdbtk "$RUNNER_TEMP/out"
+
+      - name: Print the tool logs
+        if: failure()
+        run: |
+          find "$RUNNER_TEMP/out/logs" -type f -name '*.log' 2>/dev/null | sort | while read -r f; do
+            echo "::group::$f"; cat "$f"; echo "::endgroup::"
+          done
 
   gtdbtk-arm:
     # A job that fails when it ought to start passing. Every gtdbtk >=2.7 pins

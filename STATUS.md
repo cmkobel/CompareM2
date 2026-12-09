@@ -335,6 +335,23 @@ on a different machine. Neither number includes the package cache. Treat the
 The database downloads did not run — `--demo` needs none — so the four
 `download_*` rules remain unexercised under a profile, `localrules` and all.
 
+## Broken since 2026-12-07: treecluster in a fresh linux-64 `basic`
+
+Found by the weekly environments run of 2026-12-07 (47850326927).
+`build (basic, ubuntu-latest)` gave `TreeCluster.py --version` exit 1,
+`SyntaxError: invalid syntax`, and `demo (ubuntu-latest)` failed in the
+`treecluster` rule. The solve took `python-1.6-0` alongside the
+`openssl-4.1.1` that a new curl build pulled in. The cause and the fix are in
+DECISIONS.md, 2026-12-09. The 2026-11-23 lock had `python-3.15.2`. Both arm
+jobs passed, because the OpenSSL 4 curl had no linux-aarch64 build that day.
+
+**Every 3.5.2 install that builds `basic` on linux-64 from 2026-12-07 on has
+a treecluster that cannot start.** An environment built before then is
+unaffected. The fix, `conda-forge::python>=3.10` in `BASIC_ENV`, is in `catalogue.py`
+and unreleased. A linux-64 dry-run solve with it took `python-3.15.2`. **The
+built environment and the demo with the floor are unverified until the
+`environments` workflow runs on it.**
+
 ## Broken in 3.5.1, fixed in 3.5.2: checkm2 on glibc 2.41 and later
 
 Found 2026-10-26 by the weekly environments run (40304322202), the first on
