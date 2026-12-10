@@ -347,10 +347,12 @@ jobs passed, because the OpenSSL 4 curl had no linux-aarch64 build that day.
 
 **Every 3.5.2 install that builds `basic` on linux-64 from 2026-12-07 on has
 a treecluster that cannot start.** An environment built before then is
-unaffected. The fix, `conda-forge::python>=3.10` in `BASIC_ENV`, is in `catalogue.py`
-and unreleased. A linux-64 dry-run solve with it took `python-3.15.2`. **The
-built environment and the demo with the floor are unverified until the
-`environments` workflow runs on it.**
+unaffected. The fix is two specs in `BASIC_ENV`, a Python floor and
+CPython only, and it is unreleased. With the floor alone, the workflow run
+48406546808 built `basic` and passed both demos, on GraalPy's Python
+3.10.8. A linux-64 dry-run solve with both specs took CPython 3.15.2. **The
+built environment and the demo with both specs are unverified until the
+`environments` workflow runs on them.**
 
 ## Broken in 3.5.1, fixed in 3.5.2: checkm2 on glibc 2.41 and later
 

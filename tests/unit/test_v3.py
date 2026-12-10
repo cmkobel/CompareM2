@@ -360,11 +360,14 @@ def test_basic_floors_python_at_3():
     still serves `python-1.6-0`, which has no dependencies of its own. On
     2026-12-07 a curl build linking OpenSSL 4 left no Python 3 that fit, the
     linux-64 solve took 1.6, and `TreeCluster.py` failed with a SyntaxError.
+    With the floor alone, conda 26.9.4 took GraalPy 23.0.0's Python 3.10.8
+    instead, so CPython is required as well.
     """
     conda = next(t for t in CATALOGUE if t.name == "treecluster").conda
     floors = [re.fullmatch(r"conda-forge::python>=(\d+)(\.\d+)*", s)
               for s in conda]
     assert any(m and int(m.group(1)) >= 3 for m in floors), conda
+    assert "conda-forge::python_abi=*=*_cp*" in conda, conda
 
 
 # --- database downloads -------------------------------------------

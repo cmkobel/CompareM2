@@ -81,7 +81,13 @@ BASIC_ENV = (
     # fit, and the linux-64 solve took 1.6: `TreeCluster.py` gave a
     # SyntaxError. This floor excludes that package; it is not a measured
     # minimum. Python 3.15.2 is what ran treecluster in CI on 2026-11-23.
+    #
+    # The floor alone was not enough. conda 26.9.4 then satisfied it with
+    # GraalPy 23.0.0's Python 3.10.8 (2023, 327 MB, a JVM build), which also
+    # has no OpenSSL ceiling. It ran the demo, but nobody chose it. The ABI
+    # spec admits CPython only, and the solve then takes the OpenSSL 3 curl.
     "conda-forge::python>=3.10",
+    "conda-forge::python_abi=*=*_cp*",
     # For the two database fetches that are a plain URL. Present on any Linux,
     # declared because a rule gets exactly the environment it asks for.
     "conda-forge::curl",

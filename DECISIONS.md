@@ -4630,13 +4630,23 @@ and satisfied `python` with 1.6. `TreeCluster.py --version` gave
 `SyntaxError: invalid syntax`. The arm runner passed only because the
 OpenSSL 4 curl had no linux-aarch64 build yet.
 
-**`BASIC_ENV` now carries `conda-forge::python>=3.10`.** It is a floor that
-excludes that package, not a measured minimum. A dry-run solve for linux-64,
-from this laptop with `CONDA_SUBDIR=linux-64` on 2026-12-09, gave
-`python-1.6-0` and `openssl-4.1.1` without it, and `python-3.15.2` and
-`openssl-3.6.5` with it. `test_basic_floors_python_at_3` keeps it there. It is a `conda-forge::`
-spec, so `test_every_tool_carries_a_minimum_version` would not have asked
-for it.
+**`BASIC_ENV` now carries `conda-forge::python>=3.10` and
+`conda-forge::python_abi=*=*_cp*`.** The floor excludes that package and is
+not a measured minimum. It was not enough on its own. CI's first run with it
+(48406546808, conda 26.9.4) passed, but on GraalPy 23.0.0's Python 3.10.8, a
+2023 JVM build of 327 MB that also has no OpenSSL ceiling. The laptop's conda
+26.7.3 had given CPython 3.15.2 for the same file. The ABI spec admits
+CPython only. Dry-run solves for linux-64 from this laptop with
+`CONDA_SUBDIR=linux-64` and conda 26.9.4, on 2026-12-10, gave:
+
+| `basic` with | Python | OpenSSL |
+| --- | --- | --- |
+| neither spec (26.7.3, 2026-12-09) | `python-1.6-0` | 4.1.1 |
+| the floor | GraalPy `python-3.10.8` | 4.1.1 |
+| both | CPython `python-3.15.2` | 3.6.5 |
+
+`test_basic_floors_python_at_3` keeps both. They are `conda-forge::` specs,
+so `test_every_tool_carries_a_minimum_version` would not have asked for them.
 
 **Only `basic` gets one.** Across the same run's 14 locks, every other
 environment on every platform got a Python between 3.11 and 3.15. Whether
