@@ -350,9 +350,9 @@ a treecluster that cannot start.** An environment built before then is
 unaffected. The fix is two specs in `BASIC_ENV`, a Python floor and
 CPython only, and it is unreleased. With the floor alone, the workflow run
 48406546808 built `basic` and passed both demos, on GraalPy's Python
-3.10.8. A linux-64 dry-run solve with both specs took CPython 3.15.2. **The
-built environment and the demo with both specs are unverified until the
-`environments` workflow runs on them.**
+3.10.8. **With both specs, the workflow run 48485013619 (2026-12-10) built `basic`
+on all three platforms and passed both demos.** The linux-64 lock has
+CPython 3.15.2, OpenSSL 3.6.5 and curl 8.24.0 build `h4c5f8ca_0`.
 
 ## Broken in 3.5.1, fixed in 3.5.2: checkm2 on glibc 2.41 and later
 
