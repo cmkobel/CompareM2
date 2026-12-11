@@ -4658,3 +4658,38 @@ taking an ancient Python.
 Snakemake's error names the log file and nothing more, and the runner is gone
 by the time anyone reads it. This time the error came from the `build` job's
 version check, which happened to call the same script.
+
+## 2026-12-10 — no ceiling below gPlace: GTDB-Tk follows its newest release
+
+GTDB-Tk 2.9.0 (2026-12-03) replaces pplacer with gPlace and places bacteria
+in the full reference tree. It reached bioconda by 2026-12-07, and since then
+every fresh solve of `gtdbtk>=2.7` takes it. The rule is verified on 2.7.2.
+**Decided: no `gtdbtk<2.9` ceiling.** Users get the newest release while
+[notes/GTDBTK_2.9_PLAN_2026-12-10.md](notes/GTDBTK_2.9_PLAN_2026-12-10.md)
+runs it through the rule.
+
+Why:
+
+- **Ceilings here answer a breakage.** `scip<10.1` and `tensorflow<2.19` each
+  went in after a release left a tool unable to start. Nothing has broken on
+  2.9.0. Its environment builds, and the `gtdbtk` CI job passed on it three
+  times (47850326927, 48406546808 and 48485013619).
+- **The database does not move.** 2.9.0 reads the same R232 package. The
+  release notes say so, and the CI mock is R232.
+- **A ceiling would not hold users on a better-tested path.** It would put
+  them on 2.8.0, which the rule has not run either; STATUS.md's verified
+  version is 2.7.2. And a genome that reaches placement already fails on 2.8.0
+  on a 125 GB machine, as it did on thylakoid on 2026-10-12. On 2.9.0 the same
+  genome can be placed in a fraction of the memory.
+
+**What it costs until the plan has run.** The rule passes no
+`--gplace_max_memory`. Without it gPlace places the bacterial tree untiled,
+~310 GiB by the release notes, and its documentation says it only warns when
+memory is short. So a MAG or novel species is expected to fail on a typical
+machine, on 2.9.0 as on 2.8.0. **Unverified.** That is Run 2a.
+
+**The flag and a floor have to move together.** `--gplace_max_memory` does not
+exist before 2.9.0, so passing it under `gtdbtk>=2.7` breaks every
+environment built before 2026-12-07. Adding it means raising the floor to
+`>=2.9` in the same commit. Snakemake then rebuilds the `gtdbtk` environment
+for everyone, once. Both wait for Run 2b.
