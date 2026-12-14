@@ -380,16 +380,15 @@ def test_mimag_table_gives_every_genome_its_tier_and_the_reason(tmp_path):
     rows = _mimag_rows(body)
     # Input order, every genome, the two without both inputs marked.
     assert list(rows) == list(samples)
-    assert rows["iso"] == ["high-quality draft", "", "99.12%", "0.31%",
-                           "yes", "yes", "yes", "20 of 20"]
-    assert rows["draft"] == ["medium-quality draft",
-                             "no 23S; 16S partial; tRNAs for 2 of 20 amino acids, not 18",
-                             "97.31%", "0.42%", "absent", "partial", "yes", "2 of 20"]
-    assert rows["dirty"][0] == "no tier"
-    assert rows["dirty"][1] == "contamination 11.20%, not <5%"
-    assert rows["half"][:2] == ["medium-quality draft", "completeness 55.00%, not >90%"]
-    assert rows["noannot"] == ["—"] * 8
-    assert rows["nocheck"] == ["—"] * 8
+    assert rows["iso"] == ["high", "yes", "yes", "yes", "20 of 20", ""]
+    assert rows["draft"] == ["medium", "absent", "partial", "yes", "2 of 20",
+                             "no 23S; 16S partial; tRNAs for 2 of 20 amino acids, not 18"]
+    assert rows["dirty"] == ["no tier", "yes", "yes", "yes", "20 of 20",
+                             "contamination 11.20%, not <5%"]
+    assert rows["half"] == ["medium", "yes", "yes", "yes", "20 of 20",
+                            "completeness 55.00%, not >90%"]
+    assert rows["noannot"] == ["—"] * 6
+    assert rows["nocheck"] == ["—"] * 6
     assert "2 of 6 genomes lack a CheckM2 estimate or a Bakta annotation" in body
     assert ("1 high-quality draft, 2 medium-quality drafts, 1 with no tier. "
             "A high-quality draft is &gt;90% complete") in body
@@ -414,7 +413,7 @@ def test_a_full_run_shows_mimag_without_being_asked(tmp_path):
     run = _mimag_run(tmp_path, {"A": (99.0, 0.5)}, {"A": _complete_gff3()})
     for selected in (None, ["checkm2", "bakta"], ["mimag"], ["checkm2", "panaroo"]):
         body = render_report(CATALOGUE, selected, run, Path("db"), ("A",)).read_text()
-        assert _mimag_rows(body)["A"][0] == "high-quality draft", selected
+        assert _mimag_rows(body)["A"][0] == "high", selected
 
 
 def test_the_duplicate_pair_gets_identical_mimag_rows(tmp_path):
@@ -433,8 +432,8 @@ def test_mimag_reads_the_numbers_the_checkm2_section_shows(tmp_path):
     something else in the other; and the band colour is the same object."""
     run = _mimag_run(tmp_path, {"A": (90.0, 4.99)}, {"A": _complete_gff3()})
     body = render_report(CATALOGUE, ["mimag"], run, Path("db"), ("A",)).read_text()
-    assert _mimag_rows(body)["A"][:4] == [
-        "medium-quality draft", "completeness 90.00%, not >90%", "90.00%", "4.99%"]
+    assert _mimag_rows(body)["A"] == [
+        "medium", "yes", "yes", "yes", "20 of 20", "completeness 90.00%, not >90%"]
     mimag_part = body.split('<h2 id="mimag">')[1].split('<h2 id="checkm2">')[0]
     checkm2_part = body.split('<h2 id="checkm2">')[1].split("<h2 ")[0]
     amber = "#b7791f"

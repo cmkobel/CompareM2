@@ -65,8 +65,8 @@ comparem2 *.fna --until mimag
 
 **Reading the output**
 
-  - *Tier*: The highest tier whose every condition the genome meets. The completeness bound for high quality is strict, so a genome at exactly 90.00% is a medium-quality draft; the medium bound is inclusive, so 50.00% is medium too.
-  - *Short of high quality*: Every condition the genome misses for a high-quality draft, each with the bound it misses. Empty for a high-quality draft.
+  - *MIMAG tier*: high, medium or low-quality draft: the highest tier whose every condition the genome meets. The completeness bound for high quality is strict, so a genome at exactly 90.00% is a medium-quality draft; the medium bound is inclusive, so 50.00% is medium too.
+  - *Short of high quality*: Every condition the genome misses for a high-quality draft, each with the bound it misses, including a completeness or contamination value from the checkm2 section. Empty for a high-quality draft.
   - *23S, 16S, 5S*: yes: at least one full-length gene. partial: only partial ones, which do not count; Bakta 1.12 marks a call as partial when it covers 30–80% of its Rfam model or is cut off by a contig end, and drops one under 30%. absent: neither. One full-length copy is enough, because the standard asks whether the gene is present, not how many copies.
   - *tRNA amino acids*: How many of the 20 standard amino acids have at least one tRNA gene. The initiator tRNA counts as methionine and the AUA-reading Ile2 tRNA as isoleucine. Selenocysteine, undetermined tRNAs and pseudo-tRNAs count for nothing. A high-quality draft needs 18.
   - *No tier*: Contamination of 10% or more. Every tier in the standard requires less than 10%, so the genome is in none of them. That is this report's reading: the paper's "All other SAGs and MAGs" sentence could be taken to make it a low-quality draft.

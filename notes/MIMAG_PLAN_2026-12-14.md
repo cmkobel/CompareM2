@@ -407,3 +407,12 @@ planned.
   with no result. The checkm2 section used to draw it as 0.0%.
 - The report's own docstring used "view" for a rendered form. It now says
   "figure and table", so the word has one meaning in the package.
+- **The table has no completeness or contamination column**, and the tier
+  reads `high`, `medium`, `low` or `no tier`, with the summary line above
+  spelling the tiers out. With both numbers and the full tier names, nine
+  columns ran past the 944 px text column on a RefSeq-length genome name and
+  hid the rRNA columns behind a scrollbar. Seen on the first real report, from
+  the copy of `cm2-e2e/results_full` on thylakoid. Both numbers are the checkm2
+  section's, from the same reader, and one that costs a genome its tier is
+  quoted in the last column with the bound it misses. That column wraps, in
+  the report's existing `.wrapcell`.

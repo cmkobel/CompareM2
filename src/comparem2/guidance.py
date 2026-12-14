@@ -1116,14 +1116,15 @@ GUIDANCE: dict[str, Guidance] = {
                "contamination. Completeness and contamination are CheckM2's "
                "estimates; the rRNA and tRNA genes are read from Bakta's annotation.",
         reading=(
-            ("Tier",
-             "The highest tier whose every condition the genome meets. The "
-             "completeness bound for high quality is strict, so a genome at exactly "
-             "90.00% is a medium-quality draft; the medium bound is inclusive, so "
-             "50.00% is medium too."),
+            ("MIMAG tier",
+             "high, medium or low-quality draft: the highest tier whose every "
+             "condition the genome meets. The completeness bound for high quality is "
+             "strict, so a genome at exactly 90.00% is a medium-quality draft; the "
+             "medium bound is inclusive, so 50.00% is medium too."),
             ("Short of high quality",
              "Every condition the genome misses for a high-quality draft, each with "
-             "the bound it misses. Empty for a high-quality draft."),
+             "the bound it misses, including a completeness or contamination value "
+             "from the checkm2 section. Empty for a high-quality draft."),
             ("23S, 16S, 5S",
              "yes: at least one full-length gene. partial: only partial ones, which "
              "do not count; Bakta 1.12 marks a call as partial when it covers 30–80% "

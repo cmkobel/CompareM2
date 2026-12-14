@@ -1654,6 +1654,12 @@ def _swatch(colour: str) -> str:
             f'vertical-align:baseline"></span>')
 
 
+# Short, because the summary above the table spells the tiers out and the
+# column has to leave room for the rRNA and tRNA columns beside it.
+_TIER_LABEL = {Tier.HIGH: "high", Tier.MEDIUM: "medium", Tier.LOW: "low",
+               Tier.NONE: "no tier"}
+
+
 def _rrna_state(subunit: str, rnas: RNAs) -> str:
     if subunit in rnas.rrna:
         return "yes"
@@ -1692,25 +1698,30 @@ def _section_mimag(view: View, ctx: Context, workdir: Path) -> str:
         rnas = _read_bakta(gff).rnas
         verdict = classify(comp, cont, rnas)
         tiers.append(verdict.tier)
+        reasons = "; ".join(verdict.short_of_high)
         found[sample] = [
             sample,
-            _swatch(_TIER_COLOUR[verdict.tier]) + html.escape(verdict.tier.value),
-            html.escape("; ".join(verdict.short_of_high)),
-            f"{comp:.2f}%",
-            f"{cont:.2f}%",
+            _swatch(_TIER_COLOUR[verdict.tier]) + _TIER_LABEL[verdict.tier],
             *[_rrna_state(subunit, rnas) for subunit in RRNA],
             f"{len(rnas.amino_acids)} of 20",
+            # Prose, so it wraps where the cells beside it do not.
+            f'<span class="wrapcell">{html.escape(reasons)}</span>' if reasons else "",
         ]
     if not found:
         return ('<p class="missing">No genome has both a CheckM2 estimate and a '
                 "Bakta annotation yet.</p>")
 
-    rows, absent = _in_sample_order(found, ctx.samples, 9)
+    # No completeness or contamination column: both are the checkm2 section's,
+    # read by the same reader, and a value that costs a genome its tier is
+    # quoted in the last column with the bound it misses. With them, nine
+    # columns ran past the 944px text column on a RefSeq-length genome name and
+    # hid the rRNA columns behind a scrollbar (thylakoid, 2026-12-14).
+    rows, absent = _in_sample_order(found, ctx.samples, 7)
     body = _raw_table(
         [[html.escape(name), *cells] for name, *cells in rows],
-        header=["Genome", "Tier", "Short of high quality", "Completeness",
-                "Contamination", *RRNA, "tRNA amino acids"],
-        numeric_columns={3, 4, 8})
+        header=["Genome", "MIMAG tier", *RRNA, "tRNA amino acids",
+                "Short of high quality"],
+        numeric_columns={5})
     note = ""
     if absent:
         note = (f'<p class="note">{absent} of '
