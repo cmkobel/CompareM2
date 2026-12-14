@@ -93,7 +93,7 @@ Use `--until` to run a subset. Dependencies come along automatically, so
 comparem2 *.fna --until fasttree
 ```
 
-Every section below appears in [an example report](07 an example report.md),
+Every tool's section below appears in [an example report](07 an example report.md),
 rendered from a real run of all {len(CATALOGUE)} over eight genomes.
 
 """
@@ -199,7 +199,8 @@ def views_section() -> str:
         "It has no step, environment or database of its own: naming it in "
         "`--until` runs exactly the tools it reads, and a report shows it, "
         "first, whenever those tools ran. `--report-only` adds it to a report "
-        "from an earlier run.\n\n"
+        "from an earlier run. The example report predates views, so it has no "
+        "such table yet.\n\n"
     ]
     for view in CATALOGUE.views:
         entry = GUIDANCE[view.name]

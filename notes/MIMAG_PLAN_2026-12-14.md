@@ -416,3 +416,24 @@ planned.
   section's, from the same reader, and one that costs a genome its tier is
   quoted in the last column with the bound it misses. That column wraps, in
   the report's existing `.wrapcell`.
+
+**The gates.**
+
+- **G1:** Bowers 2017 read from the published PDF. Five quotes match
+  `pdftotext` output, and the `≥` was checked on the rendered page. Neither
+  correction touches the criteria.
+- **G2:** Bakta's markers read from its 1.12.1 and 1.12.2 output on thylakoid.
+  The test fixture is lines from that output.
+- **G3:** the eight showcase genomes, run through `--until mimag`. They are
+  all high-quality drafts, Spseudo_IS7493 included. The plan's expectation
+  that it would be held back was wrong: one operon is enough, and 19 of 20
+  amino acids clears 18.
+- **G4:** `--report-only` over two older runs wrote only `report.html` among
+  the results. The generated files match `master`.
+
+An independent awk reading agrees with the table on all 19 genomes. STATUS.md
+has the numbers.
+
+**Not done:** the example report. It predates views, and the run behind it is
+on GenomeDK, where `--report-only` would add the table without re-running
+anything.
