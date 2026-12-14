@@ -17,7 +17,8 @@ from enum import Enum
 from pathlib import Path
 
 __all__ = ["Completion", "Context", "Database", "Registry", "Scope", "Tool",
-           "completion", "contexts", "counted", "human_bytes"]
+           "UnknownName", "View", "completion", "contexts", "counted",
+           "human_bytes"]
 
 
 def counted(n: int, singular: str, plural: str) -> str:
@@ -260,6 +261,55 @@ class Tool:
             raise ValueError(f"{self.name}: summary is required — it is what the report shows")
 
 
+@dataclass(frozen=True)
+class View:
+    """A report section read from other tools' declared outputs.
+
+    Not a tool. It has no command, environment, database or outputs, so no
+    rule is generated for it and adding one re-runs nothing; `--report-only`
+    renders it over a run made before it existed. What it does have is a name
+    that `--until` accepts: naming a view selects its `needs`, which is the
+    whole of what a pseudo rule does. `Registry.closure()` makes that true for
+    every caller at once.
+
+    Kept apart from `Tool` rather than as a tool with no command, because
+    everything that iterates the catalogue — rules, environments, docs, the
+    TUI's rows — would otherwise need to learn to skip one.
+    """
+
+    name: str
+    summary: str  # one line, above the report section, as for a tool
+    # Tool names, never another view's: one level, so selecting a view can be
+    # explained in a sentence.
+    needs: tuple[str, ...]
+
+    def __post_init__(self) -> None:
+        if not self.summary:
+            raise ValueError(f"{self.name}: summary is required — it is what the report shows")
+        if not self.needs:
+            raise ValueError(f"{self.name}: a view reads at least one tool's output")
+
+
+class UnknownName(KeyError):
+    """A name `--until` cannot resolve to a tool or a view.
+
+    A `KeyError`, which is what `closure()` has always raised, with a message
+    that lists what would have worked. Until 2026-12-14 a mistyped `--until`
+    reached the user as a traceback.
+    """
+
+    def __init__(self, name: str, tools: Sequence[str], views: Sequence[str]) -> None:
+        message = f"not a tool or view: {name}. Tools: {', '.join(tools)}"
+        if views:
+            message += f". Views: {', '.join(views)}"
+        super().__init__(message)
+        self.name = name
+
+    def __str__(self) -> str:
+        # KeyError's own str() quotes its argument, as for a dict key.
+        return str(self.args[0])
+
+
 def contexts(tool: Tool, workdir: Path, databases: Path,
              samples: Sequence[str]) -> list[Context]:
     """Every unit of work one run of `tool` covers.
@@ -327,18 +377,77 @@ def completion(tool: Tool, workdir: Path, databases: Path,
 
 
 class Registry:
-    """The set of tools available to a run."""
+    """The tools available to a run, and the views over them.
 
-    def __init__(self, tools: Sequence[Tool] = ()) -> None:
+    Iterating a registry, its `len()` and `in` all mean *tools*, deliberately:
+    rules, environments, the docs and the TUI's rows are all built by
+    iterating it, and a view has none of those. A view is reached by name,
+    through `expand()`, `closure()` and `views_for()`.
+    """
+
+    def __init__(self, tools: Sequence[Tool] = (), views: Sequence[View] = ()) -> None:
         self._tools: dict[str, Tool] = {}
+        self._views: dict[str, View] = {}
         for tool in tools:
             self.add(tool)
+        for view in views:
+            self.add_view(view)
 
     def add(self, tool: Tool) -> Tool:
-        if tool.name in self._tools:
+        if tool.name in self._tools or tool.name in self._views:
             raise ValueError(f"duplicate tool name: {tool.name}")
         self._tools[tool.name] = tool
         return tool
+
+    def add_view(self, view: View) -> View:
+        """Register a view over tools already in the registry.
+
+        Its name shares one namespace with the tools, because `--until` takes
+        both. A need that is not a tool — a typo, or another view — fails here,
+        when the catalogue is built, rather than when a user selects it.
+        """
+        if view.name in self._tools or view.name in self._views:
+            raise ValueError(f"duplicate tool or view name: {view.name}")
+        strays = [n for n in view.needs if n not in self._tools]
+        if strays:
+            raise ValueError(f"view {view.name} needs {', '.join(strays)}, "
+                             "which is not a tool in this registry")
+        self._views[view.name] = view
+        return view
+
+    @property
+    def views(self) -> tuple[View, ...]:
+        return tuple(self._views.values())
+
+    def expand(self, selected: Sequence[str] | None) -> list[str] | None:
+        """`selected` with each view swapped for the tools it reads.
+
+        Order is kept and repeats dropped, so `["mimag", "checkm2"]` is
+        `["checkm2", "bakta"]`. `None` stays `None`, which means everything.
+        Raises `UnknownName` for a name that is neither.
+        """
+        if selected is None:
+            return None
+        out: list[str] = []
+        for name in selected:
+            if name in self._views:
+                members: Sequence[str] = self._views[name].needs
+            elif name in self._tools:
+                members = (name,)
+            else:
+                raise UnknownName(name, list(self._tools), list(self._views))
+            out += [m for m in members if m not in out]
+        return out
+
+    def views_for(self, selected: Sequence[str] | None = None) -> list[View]:
+        """The views whose every need is in `closure(selected)`.
+
+        Not only the views named in `selected`: `--until checkm2 bakta` reads
+        everything the `mimag` view needs, so the report shows it, and so does
+        a plain run over the whole catalogue.
+        """
+        present = {t.name for t in self.closure(selected)}
+        return [v for v in self._views.values() if set(v.needs) <= present]
 
     def __contains__(self, name: object) -> bool:
         return name in self._tools
@@ -379,8 +488,13 @@ class Registry:
         Ordering the work is Snakemake's job, not ours. This exists so the CLI
         and TUI can answer "what will actually run, and how much do I have to
         download first" before anything is downloaded or submitted.
+
+        A view in `selected` stands for the tools it reads. That one line is
+        what makes `--until mimag` work everywhere: the CLI, the Snakefile, the
+        environment files, the database total, the report and the TUI all ask
+        this method, and none of them had to change.
         """
-        wanted = list(self._tools) if selected is None else list(selected)
+        wanted = list(self._tools) if selected is None else self.expand(selected)
         needed: set[str] = set()
         stack = list(wanted)
         while stack:
@@ -388,7 +502,7 @@ class Registry:
             if name in needed:
                 continue
             if name not in self._tools:
-                raise KeyError(f"unknown tool: {name}")
+                raise UnknownName(name, list(self._tools), list(self._views))
             needed.add(name)
             stack.extend(self._tools[name].needs)
         return [t for t in self if t.name in needed]

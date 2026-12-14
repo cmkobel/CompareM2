@@ -143,6 +143,142 @@ def test_closure_rejects_unknown_tool():
         CATALOGUE.closure(["not-a-tool"])
 
 
+# --- views: a name that selects tools and adds a section, but no rule -----
+
+def _viewed_registry(needs=("checkm2", "bakta")):
+    """Four real tools and one view over two of them."""
+    from comparem2.tools import View
+    tools = [CATALOGUE[n] for n in ("seqkit", "checkm2", "bakta", "panaroo")]
+    return Registry(tools, views=[View("both", "Reads two tools.", needs)])
+
+
+def test_a_view_stands_for_the_tools_it_reads():
+    reg = _viewed_registry(needs=("panaroo", "checkm2"))
+    # Expanded in the order named, repeats dropped.
+    assert reg.expand(["both"]) == ["panaroo", "checkm2"]
+    assert reg.expand(["checkm2", "both", "seqkit"]) == ["checkm2", "panaroo", "seqkit"]
+    assert reg.expand(None) is None
+    # And closed over dependencies like any selection: panaroo needs bakta.
+    assert [t.name for t in reg.closure(["both"])] == ["checkm2", "bakta", "panaroo"]
+
+
+def test_a_registry_iterates_tools_only():
+    """Rules, environments, the docs and the TUI's rows are all built by
+    iterating the registry, and a view has none of them."""
+    reg = _viewed_registry()
+    assert len(reg) == 4
+    assert [t.name for t in reg] == ["seqkit", "checkm2", "bakta", "panaroo"]
+    assert "both" not in reg
+    assert [v.name for v in reg.views] == ["both"]
+
+
+def test_a_view_is_checked_when_the_registry_is_built():
+    from comparem2.tools import View
+    tools = [CATALOGUE["seqkit"], CATALOGUE["checkm2"]]
+    with pytest.raises(ValueError, match="duplicate"):
+        Registry(tools, views=[View("seqkit", "Shadows a tool.", ("checkm2",))])
+    with pytest.raises(ValueError, match="not a tool"):
+        Registry(tools, views=[View("v", "Needs a typo.", ("chekm2",))])
+    # A view over a view: one level only, so selecting one stays a sentence.
+    with pytest.raises(ValueError, match="not a tool"):
+        Registry(tools, views=[View("v", "First.", ("seqkit",)),
+                               View("w", "Over a view.", ("v",))])
+    with pytest.raises(ValueError, match="duplicate"):
+        Registry(tools, views=[View("v", "One.", ("seqkit",)),
+                               View("v", "Two.", ("checkm2",))])
+    with pytest.raises(ValueError):
+        View("v", "Reads nothing.", ())
+    with pytest.raises(ValueError):
+        View("v", "", ("seqkit",))
+    # A tool added after a view may not take its name either.
+    reg = Registry(tools, views=[View("v", "One.", ("seqkit",))])
+    with pytest.raises(ValueError, match="duplicate"):
+        reg.add(replace(CATALOGUE["bakta"], name="v"))
+
+
+def test_views_for_is_every_view_whose_tools_are_all_selected():
+    reg = _viewed_registry()
+    assert [v.name for v in reg.views_for(None)] == ["both"]
+    assert [v.name for v in reg.views_for(["both"])] == ["both"]
+    assert [v.name for v in reg.views_for(["checkm2", "bakta"])] == ["both"]
+    # panaroo pulls bakta in, so with checkm2 the view's tools are all there.
+    assert [v.name for v in reg.views_for(["checkm2", "panaroo"])] == ["both"]
+    assert reg.views_for(["checkm2"]) == []
+    assert reg.views_for(["seqkit", "bakta"]) == []
+
+
+def test_unknown_names_list_the_tools_and_views_that_would_work():
+    from comparem2.tools import UnknownName
+    reg = _viewed_registry()
+    with pytest.raises(UnknownName) as caught:
+        reg.closure(["bogus"])
+    assert isinstance(caught.value, KeyError)
+    message = str(caught.value)
+    assert message.startswith("not a tool or view: bogus")
+    assert "seqkit, checkm2, bakta, panaroo" in message
+    assert message.endswith("Views: both")
+
+
+def test_a_view_generates_no_rule_and_selects_only_its_tools():
+    reg = _viewed_registry()
+    text = render(reg, ["both"], Path("/res"), Path("/db"), SAMPLES)
+    assert "rule both" not in text
+    assert {m for m in re.findall(r"^rule (\w+):", text, re.M)} == {
+        "all", "checkm2", "bakta", "download_checkm2", "download_bakta_light"}
+    targets = text.split("rule all:")[1].split("\nrule ")[0]
+    assert '"/res/checkm2/quality_report.tsv",' in targets
+    for s in SAMPLES:
+        assert f'"/res/samples/{s}/bakta/{s}.gff3",' in targets
+    # The two tools' environments, plus `basic` for curl, which fetches
+    # CheckM2's database; bakta's is fetched by `bakta_db`, in `annotation`.
+    assert set(render_envs(reg, ["both"])) == {
+        "checkm2.yaml", "annotation.yaml", "basic.yaml"}
+    assert [d.name for d in reg.databases(["both"])] == ["checkm2", "bakta-light"]
+
+
+def test_until_with_an_unknown_name_says_so_without_a_traceback(tmp_path, monkeypatch):
+    """`--until bogus` ended in a KeyError traceback from inside `closure()`."""
+    monkeypatch.chdir(tmp_path)
+    with pytest.raises(SystemExit) as caught:
+        cli_mod.main(["--until", "seqkit", "bogus", "--dry-run"])
+    message = str(caught.value.code)
+    assert message.startswith("--until: not a tool or view: bogus. Tools: seqkit,")
+    assert "biosynthesis" in message
+    # Refused before anything was written.
+    assert list(tmp_path.iterdir()) == []
+
+
+def test_a_view_renders_first_and_only_when_its_tools_have_output(tmp_path, monkeypatch):
+    from comparem2 import report as report_mod
+    reg = _viewed_registry()
+    seen = []
+
+    def toy(view, ctx, workdir):
+        seen.append((view.name, ctx.sample, ctx.samples))
+        return '<p class="toy">the view body</p>'
+
+    monkeypatch.setitem(report_mod.SECTIONS, "both", toy)
+    (tmp_path / "checkm2").mkdir()
+    (tmp_path / "checkm2" / "quality_report.tsv").write_text(
+        "Name\tCompleteness\tContamination\nA\t99.0\t0.5\n")
+
+    # bakta has produced nothing: no view.
+    body = report_mod.render_report(reg, ["both"], tmp_path, Path("db"), ("A",)).read_text()
+    assert "the view body" not in body and seen == []
+
+    # One genome's annotation is enough, as one genome's output is for a tool.
+    (tmp_path / "samples" / "A" / "bakta").mkdir(parents=True)
+    (tmp_path / "samples" / "A" / "bakta" / "A.gff3").write_text("##gff-version 3\n")
+    body = report_mod.render_report(reg, ["both"], tmp_path, Path("db"), ("A",)).read_text()
+    assert seen == [("both", None, ("A",))]
+    assert body.index('<h2 id="both">') < body.index('<h2 id="checkm2">')
+    toc = body.split('<nav class="toc">')[1].split("</nav>")[0]
+    assert toc.index("#both") < toc.index("#checkm2")
+    assert "Reads two tools." in body
+    # Tools are still what the count above the report counts.
+    assert "2 of 2 tools produced output" in body
+
+
 def test_every_tool_renders():
     for tool in CATALOGUE:
         ctx = Context(Path("out"), Path("db"), 4, SAMPLES,

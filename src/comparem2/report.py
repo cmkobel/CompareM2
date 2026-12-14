@@ -17,11 +17,15 @@ Third, **genomes are listed in one order everywhere** — the order they were
 given on the command line. Tools emit their rows in whatever order suits them;
 echoing that back means no two sections can be read across.
 
-Fourth, **every view has a form that survives 100 genomes**. A numeric matrix
-is unreadable past about a dozen columns and a per-gene column is unrenderable
-past a few thousand, so the matrix renderers switch to a heatmap and the
-pangenome figure bins to sub-pixel columns. Nothing here may scale as O(genomes
-x genes) in elements emitted.
+Fourth, **every figure and table has a form that survives 100 genomes**. A
+numeric matrix is unreadable past about a dozen columns and a per-gene column
+is unrenderable past a few thousand, so the matrix renderers switch to a
+heatmap and the pangenome figure bins to sub-pixel columns. Nothing here may
+scale as O(genomes x genes) in elements emitted.
+
+Views (`tools.View`) come first. A view is a section read across other tools'
+outputs rather than a tool's own, and it renders whenever every tool it reads
+has produced something.
 
 Output is one self-contained HTML file with no external assets, so it survives
 being emailed, copied off a cluster, or opened offline.
@@ -2638,15 +2642,15 @@ SECTIONS = {
 }
 
 
-def _about(tool: Tool) -> str:
-    """The explanatory block for one tool, or nothing if it has no guidance.
+def _about(name: str) -> str:
+    """The explanatory block for one tool or view, or nothing without guidance.
 
     Every string here is tool-independent prose from `guidance.py`, but it is
     escaped anyway: the alternative is a module where some fields may contain
     markup and some may not, which is the kind of distinction that stops being
     true the first time someone adds an entry.
     """
-    entry = GUIDANCE.get(tool.name)
+    entry = GUIDANCE.get(name)
     if entry is None:
         return ""
 
@@ -2741,6 +2745,28 @@ def render_report(registry: Registry, selected: list[str] | None, workdir: Path,
     shown = 0
     ran: list[str] = []
 
+    def section(name: str, summary: str, body: str) -> None:
+        anchor = html.escape(name)
+        toc.append(f'<a href="#{anchor}">{anchor}</a>')
+        sections.extend([
+            f'<h2 id="{anchor}">{anchor}</h2>',
+            f'<p class="summary">{html.escape(summary)}</p>',
+            _about(name),
+            body,
+        ])
+
+    # Views first: each reads across the sections below it, and the one there
+    # is, MIMAG's tiers, decides how to read the rest. Rendered on the same
+    # threshold as a tool's section, `started`, for every tool it reads, so a
+    # partial run shows the genomes that have both. A view has no fallback
+    # table, so it must have a renderer; a test holds every view to that.
+    for view in registry.views_for(selected):
+        if not all(found[need].started for need in view.needs):
+            continue
+        ran.append(view.name)
+        set_ctx = Context(workdir, databases, 1, samples, sample=None)
+        section(view.name, view.summary, SECTIONS[view.name](view, set_ctx, workdir))
+
     for tool in registry.closure(selected):
         ctx = Context(workdir, databases, tool.threads, samples,
                       sample=samples[0] if tool.scope is Scope.GENOME else None)
@@ -2754,14 +2780,7 @@ def render_report(registry: Registry, selected: list[str] | None, workdir: Path,
         renderer = SECTIONS.get(tool.name)
         body = (renderer(tool, ctx, workdir) if renderer
                 else _fallback(tool, ctx, workdir, len(samples)))
-        name = html.escape(tool.name)
-        toc.append(f'<a href="#{name}">{name}</a>')
-        sections += [
-            f'<h2 id="{name}">{name}</h2>',
-            f'<p class="summary">{html.escape(tool.summary)}</p>',
-            _about(tool),
-            body,
-        ]
+        section(tool.name, tool.summary, body)
 
     if not shown:
         sections.append('<p class="missing">No results yet.</p>')

@@ -81,7 +81,7 @@ Declarative specs, generated workflow. There is no hand-written Snakefile.
 
 ```
 src/comparem2/
-  tools.py      the contract: Tool, Database, Context, Registry, Scope
+  tools.py      the contract: Tool, View, Database, Context, Registry, Scope
   catalogue.py  the 14 Tool specs — command lines and outputs. THE source of truth.
   guidance.py   what each tool does and how to read its output, for the report
   snakefile.py  generates a Snakefile (and envs/*.yaml) from the specs
@@ -150,7 +150,7 @@ move.
 
 ### Testing
 
-`tests/unit/test_v3.py`, 408 tests, ~35 s. This is the primary instrument: the
+`tests/unit/test_v3.py`, 416 tests, ~35 s. This is the primary instrument: the
 codebase is a generator, and a wrong wildcard produces a Snakefile that parses
 cleanly and builds the wrong DAG, which an end-to-end run catches slowly if at
 all. CI (`.github/workflows/unit.yaml`) runs it on 3.11–3.13 without pixi.
