@@ -2308,6 +2308,91 @@ def test_checkm2_colours_a_genome_at_exactly_90_percent_amber(tmp_path):
     assert colours["under50"] == (red, red)
 
 
+# Real lines from Bakta 1.12.1 (light database) output on thylakoid, trimmed:
+# a 266-contig draft S. aureus (GCF_026920295.1) whose only 16S is partial and
+# which has no 23S at all, plus the selenocysteine and undetermined tRNAs from an
+# E. coli K-12 run. Each marker the reader depends on is here as Bakta wrote it.
+BAKTA_DRAFT_GFF3 = """\
+##gff-version 3
+##feature-ontology https://github.com/The-Sequence-Ontology/SO-Ontologies/blob/v3.1/so.obo
+# Annotated with Bakta
+# Software: v1.12.1
+# Database: v6.0, light
+# DOI: 10.1099/mgen.0.000685
+# URL: github.com/oschwengers/bakta
+##sequence-region contig_1 1 84564
+contig_1\tBakta\tregion\t1\t84564\t.\t+\t.\tID=contig_1;Name=contig_1
+contig_1\tPyrodigal\tCDS\t654\t1892\t.\t+\t0\tID=BIDJBK_00001;Name=N-acetylglucosaminyltransferase%2C involved in polysaccharide intercellular adhesin(PIA) synthesis;locus_tag=BIDJBK_00001;product=N-acetylglucosaminyltransferase%2C involved in polysaccharide intercellular adhesin(PIA) synthesis;Dbxref=SO:0001217,UniRef:UniRef50_Q5HKQ0,VFDB:VFC0271,VFDB:VFG001285;gene=icaA
+contig_2\tInfernal\trRNA\t70707\t70821\t5.8e-14\t-\t.\tID=BIDJBK_00152;Name=5S ribosomal RNA;locus_tag=BIDJBK_00152;gene=rrf;product=5S ribosomal RNA;Dbxref=GO:0005840,GO:0003735,RFAM:RF00001,KEGG:K01985,SO:0000652
+contig_15\tInfernal\trRNA\t36427\t37435\t2.3e-32\t+\t.\tID=BIDJBK_00744;Name=16S ribosomal RNA;locus_tag=BIDJBK_00744;gene=rrs;product=16S ribosomal RNA;Dbxref=GO:0005840,GO:0003735,RFAM:RF00177,KEGG:K01977,SO:0001000;pseudo=True
+contig_52\ttRNAscan-SE\ttRNA\t1939\t2012\t.\t-\t.\tID=BIDJBK_01626;Name=tRNA-fMet(cat);locus_tag=BIDJBK_01626;product=tRNA-fMet(cat);Dbxref=SO:0000266;gene=trnfM;anti_codon=cat;amino_acid=fMet
+contig_85\ttRNAscan-SE\ttRNA\t7017\t7088\t.\t-\t.\tID=BIDJBK_02111;Name=tRNA-Arg(ccg);locus_tag=BIDJBK_02111;product=tRNA-Arg(ccg);Dbxref=SO:0001036;gene=trnR;pseudogene=unknown;anti_codon=ccg;amino_acid=Arg
+contig_215\ttRNAscan-SE\ttRNA\t912\t985\t.\t+\t.\tID=BIDJBK_02696;Name=tRNA-Ile2(cat);locus_tag=BIDJBK_02696;product=tRNA-Ile2(cat);Dbxref=SO:0000263;gene=trnI;anti_codon=cat;amino_acid=Ile2
+contig_1\ttRNAscan-SE\ttRNA\t586007\t586101\t.\t+\t.\tID=KOIAIB_00608;Name=tRNA-Xxx;locus_tag=KOIAIB_00608;product=tRNA-Xxx;pseudogene=unknown
+contig_1\ttRNAscan-SE\ttRNA\t3836222\t3836316\t.\t+\t.\tID=KOIAIB_03842;Name=tRNA-SeC(tca);locus_tag=KOIAIB_03842;product=tRNA-SeC(tca);Dbxref=SO:0005857;gene=trnU;anti_codon=tca;amino_acid=SeC
+##FASTA
+>contig_1
+CTCCAAATTTTTGCGAAAAGGATGCTTTCAAATACCAACTTTCAAGAAATAGCAATATTA
+"""
+
+# The two full-length genes the draft lacks, from 116_2's own GFF3 (Bakta 1.12.2).
+BAKTA_FULL_16S_23S = """\
+contig_1\tInfernal\trRNA\t481124\t484036\t1.8e-06\t-\t.\tID=FIKOOB_00476;Name=23S ribosomal RNA;locus_tag=FIKOOB_00476;gene=rrl;product=23S ribosomal RNA;Dbxref=GO:0005840,GO:0003735,RFAM:RF02541,KEGG:K01980,SO:0001001
+contig_1\tInfernal\trRNA\t484381\t485937\t1.6e-49\t-\t.\tID=FIKOOB_00477;Name=16S ribosomal RNA;locus_tag=FIKOOB_00477;gene=rrs;product=16S ribosomal RNA;Dbxref=GO:0005840,GO:0003735,RFAM:RF00177,KEGG:K01977,SO:0001000
+"""
+
+
+def test_bakta_reader_finds_what_the_rna_criteria_count(tmp_path):
+    """A partial 16S is not a 16S, a pseudo-tRNA keeps its amino acid but does
+    not count, and SeC and an undetermined tRNA are not among the 20."""
+    from comparem2.report import _read_bakta
+
+    gff = tmp_path / "draft.gff3"
+    gff.write_text(BAKTA_DRAFT_GFF3)
+    annotation = _read_bakta(gff)
+    assert annotation.rnas.rrna == {"5S"}
+    assert annotation.rnas.partial_rrna == {"16S"}
+    # fMet is Met and Ile2 is Ile. The pseudo Arg, the SeC and the Xxx are not.
+    assert annotation.rnas.amino_acids == {"Met", "Ile"}
+    # The counts the bakta section shows, unchanged, and nothing after ##FASTA.
+    assert annotation.counts == {"region": 1, "CDS": 1, "rRNA": 2, "tRNA": 5}
+
+
+def test_one_full_length_rrna_settles_a_subunit_its_fragments_do_not(tmp_path):
+    from comparem2.report import _read_bakta
+
+    head, fasta = BAKTA_DRAFT_GFF3.split("##FASTA\n")
+    gff = tmp_path / "complete.gff3"
+    gff.write_text(head + BAKTA_FULL_16S_23S + "##FASTA\n" + fasta)
+    rnas = _read_bakta(gff).rnas
+    assert rnas.rrna == {"5S", "16S", "23S"}
+    assert rnas.partial_rrna == frozenset()
+
+
+def test_standard_amino_acid_reads_trnascan_names():
+    from comparem2.mimag import STANDARD_AMINO_ACIDS, standard_amino_acid
+
+    assert len(STANDARD_AMINO_ACIDS) == 20
+    assert standard_amino_acid("fMet") == "Met"
+    assert standard_amino_acid("Ile2") == "Ile"
+    assert standard_amino_acid("ALA") == "Ala"
+    assert standard_amino_acid(" gly ") == "Gly"
+    for name in ("SeC", "Pyl", "Xxx", "Undet", "Sup", "iMet", ""):
+        assert standard_amino_acid(name) is None, name
+
+
+def test_checkm2_reader_leaves_out_rows_it_cannot_read():
+    """A number that does not parse was drawn as 0.0%, which a tier would read
+    as a low-quality draft. It is now a genome with no result."""
+    from comparem2.report import _checkm2_quality
+
+    rows = [["Name", "Completeness", "Contamination"],
+            ["A", "97.5", "1.25"], ["B", "n/a", "0.5"], ["C", "nan", "0.1"],
+            ["D", "88.0"], ["E", "100", "inf"]]
+    assert _checkm2_quality(rows, ("A", "B", "C", "D", "E")) == {"A": (97.5, 1.25)}
+    assert _checkm2_quality([["Bin", "Completeness"]], ("A",)) is None
+
+
 def test_checkm2_prose_states_the_bound_its_colours_use(tmp_path):
     """The guidance said "≥90%" and the page said ">90%" over one table."""
     from comparem2.mimag import HIGH_COMPLETENESS, HIGH_CONTAMINATION

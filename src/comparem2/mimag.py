@@ -17,11 +17,13 @@ report and the tests use the same definitions.
 
 from __future__ import annotations
 
+from dataclasses import dataclass
 from enum import Enum
 
 __all__ = ["HIGH_COMPLETENESS", "HIGH_CONTAMINATION", "MEDIUM_COMPLETENESS",
-           "TIER_CONTAMINATION", "Tier", "completeness_band",
-           "contamination_band"]
+           "RNAs", "RRNA", "STANDARD_AMINO_ACIDS", "TIER_CONTAMINATION",
+           "TRNA_AMINO_ACIDS", "Tier", "completeness_band",
+           "contamination_band", "standard_amino_acid"]
 
 
 class Tier(Enum):
@@ -70,3 +72,53 @@ def contamination_band(contamination: float) -> Tier:
     if contamination < TIER_CONTAMINATION:  # "<10%"
         return Tier.MEDIUM
     return Tier.NONE
+
+
+# --- the rRNA and tRNA criteria ----------------------------------------
+# Both belong to high-quality draft only.
+
+# "Presence of the 23S, 16S, and 5S rRNA genes" (Table 1). Nothing in the
+# paper says full-length, and a partial gene does not count here, following
+# the CheckM2 paper's paraphrase of the criterion as "full-length 16S RNA"
+# (DECISIONS.md, 2026-12-14).
+RRNA = ("23S", "16S", "5S")
+
+# "tRNAs for at least 18 of the 20 possible amino acids" (main text, p. 728).
+# Table 1 says "at least 18 tRNAs" instead, and the paper does not reconcile
+# the two. This reads the main text's: it is the more specific, and the only one
+# a nearly complete genome can fail, since 116_2 alone carries 68 tRNA genes.
+TRNA_AMINO_ACIDS = 18
+STANDARD_AMINO_ACIDS = frozenset({
+    "Ala", "Arg", "Asn", "Asp", "Cys", "Gln", "Glu", "Gly", "His", "Ile",
+    "Leu", "Lys", "Met", "Phe", "Pro", "Ser", "Thr", "Trp", "Tyr", "Val",
+})
+
+# tRNAscan-SE's names for two tRNAs that carry a standard amino acid under
+# another label: the initiator, and the isoleucine tRNA that reads AUA.
+# Selenocysteine and pyrrolysine are amino acids but not among the 20, so
+# `SeC` and `Pyl` count for nothing, and neither does an undetermined tRNA.
+_ALIASES = {"fmet": "Met", "ile2": "Ile"}
+_BY_KEY = {acid.lower(): acid for acid in STANDARD_AMINO_ACIDS}
+
+
+def standard_amino_acid(name: str) -> str | None:
+    """Which of the 20 a tRNA's amino acid is, or None.
+
+    Case-insensitive, because the spelling is tRNAscan-SE's and Bakta passes it
+    through: `fMet`, `Ile2` and `SeC` in Bakta 1.12 output.
+    """
+    key = name.strip().lower()
+    return _ALIASES.get(key) or _BY_KEY.get(key)
+
+
+@dataclass(frozen=True)
+class RNAs:
+    """One genome's rRNA and tRNA genes, as the two criteria read them."""
+
+    # Subunits, from `RRNA`, with at least one full-length gene.
+    rrna: frozenset[str] = frozenset()
+    # Subunits found only as partial genes. Never overlaps `rrna`: one
+    # full-length copy settles a subunit, however many fragments sit beside it.
+    partial_rrna: frozenset[str] = frozenset()
+    # Which of the 20 have at least one tRNA that is not a pseudogene.
+    amino_acids: frozenset[str] = frozenset()

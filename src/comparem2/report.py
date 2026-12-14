@@ -47,8 +47,9 @@ from . import __version__
 from .biosynthesis import (ABSENT, COMPLETE, DE_NOVO, LB, NO_ROUTE, PANEL,
                            REFERENCE_MEDIA, UNIVERSE_CEILING, UPSTREAM)
 from .guidance import GUIDANCE, citations
-from .mimag import (HIGH_COMPLETENESS, HIGH_CONTAMINATION, Tier,
-                    completeness_band, contamination_band)
+from .mimag import (HIGH_COMPLETENESS, HIGH_CONTAMINATION, RNAs, Tier,
+                    completeness_band, contamination_band,
+                    standard_amino_acid)
 from .tools import Completion, Context, Registry, Scope, Tool, completions
 
 # The content column, in CSS pixels: 62rem of body minus 1.5rem of padding on
@@ -1291,6 +1292,117 @@ _TIER_COLOUR = {Tier.HIGH: "#2f855a", Tier.MEDIUM: "#b7791f",
                 Tier.LOW: "#9b2c2c", Tier.NONE: "#9b2c2c"}
 
 
+# --- readers shared by a tool's section and the views that use it -------
+# A view reads the same files as the sections above it. Parsing them twice,
+# once per renderer, is how the two would come to disagree about one genome.
+
+
+def _checkm2_quality(rows: list[list[str]], samples: tuple[str, ...]
+                     ) -> dict[str, tuple[float, float]] | None:
+    """Each genome's (completeness, contamination) from CheckM2's table.
+
+    None when the table lacks its three columns by name. A row whose numbers do
+    not parse is left out, so it reads as a genome CheckM2 produced nothing for.
+    It used to be drawn as 0.0%, which a tier would have read as a low-quality
+    draft.
+    """
+    header = rows[0] if rows else []
+    try:
+        i_name = header.index("Name")
+        i_comp = header.index("Completeness")
+        i_cont = header.index("Contamination")
+    except ValueError:
+        return None
+    found: dict[str, tuple[float, float]] = {}
+    for rec in rows[1:]:
+        if len(rec) <= max(i_name, i_comp, i_cont):
+            continue
+        comp, cont = _number(rec[i_comp]), _number(rec[i_cont])
+        # `float()` takes "nan", and a NaN fails every comparison, so it would
+        # band as low rather than as missing.
+        if comp is None or cont is None or not math.isfinite(comp + cont):
+            continue
+        found[_sample_of(rec[i_name], samples)] = (comp, cont)
+    return found
+
+
+def _read_checkm2(ctx: Context) -> dict[str, tuple[float, float]] | None:
+    """`_checkm2_quality` over this run's report, or {} when there is none."""
+    path = ctx.workdir / "checkm2" / "quality_report.tsv"
+    rows = _read_tsv(path) if path.exists() else []
+    return _checkm2_quality(rows, ctx.samples) if len(rows) > 1 else {}
+
+
+# Bakta's `gene=` for the three rRNA models it searches, Rfam RF02541, RF00177
+# and RF00001. Keyed on the gene symbol rather than the product, so a reworded
+# product cannot hide a subunit.
+_BAKTA_RRNA = {"rrl": "23S", "rrs": "16S", "rrf": "5S"}
+
+
+class _Annotation(NamedTuple):
+    counts: dict[str, int]  # GFF3 feature type -> how many
+    rnas: RNAs
+
+
+def _gff_attributes(column: str) -> dict[str, str]:
+    """A GFF3 attribute column as a dict.
+
+    Values stay percent-encoded: Bakta writes a comma in a product as `%2C`,
+    and none of the attributes read here ever needs decoding.
+    """
+    out: dict[str, str] = {}
+    for pair in column.rstrip("\n").split(";"):
+        key, sep, value = pair.partition("=")
+        if sep:
+            out[key] = value
+    return out
+
+
+def _read_bakta(gff: Path) -> _Annotation:
+    """One pass over Bakta's GFF3: feature counts, and the RNA genes.
+
+    The markers, as Bakta 1.12.1 and 1.12.2 write them on thylakoid:
+
+    - A partial rRNA carries `pseudo=True`. That is a call covering 30-80% of
+      its Rfam model, or one cmscan reports as cut short; Bakta drops a call
+      under 30% (`HIT_COVERAGE` and `HIT_COVERAGE_TRUNCATED` in its
+      `features/r_rna.py`).
+    - A pseudo-tRNA carries `pseudogene=unknown` and keeps its `amino_acid=`,
+      so it has to be excluded by the marker, not by a missing amino acid.
+    - An undetermined tRNA is `tRNA-Xxx`, with no `amino_acid=` at all.
+    """
+    counts: dict[str, int] = {}
+    full: set[str] = set()
+    partial: set[str] = set()
+    acids: set[str] = set()
+    with gff.open() as fh:
+        for line in fh:
+            # The sequences follow, and GFF3 allows no feature after them.
+            if line.startswith("##FASTA"):
+                break
+            if line.startswith("#"):
+                continue
+            fields = line.split("\t")
+            if len(fields) < 3:
+                continue
+            kind = fields[2]
+            counts[kind] = counts.get(kind, 0) + 1
+            if kind not in ("rRNA", "tRNA") or len(fields) < 9:
+                continue
+            attrs = _gff_attributes(fields[8])
+            if kind == "rRNA":
+                subunit = _BAKTA_RRNA.get(attrs.get("gene", ""))
+                if subunit:
+                    (partial if "pseudo" in attrs else full).add(subunit)
+            elif "pseudogene" not in attrs and "pseudo" not in attrs:
+                acid = standard_amino_acid(attrs.get("amino_acid", ""))
+                if acid:
+                    acids.add(acid)
+    return _Annotation(counts, RNAs(rrna=frozenset(full),
+                                    partial_rrna=frozenset(partial - full),
+                                    amino_acids=frozenset(acids)))
+
+
 def _section_checkm2(tool: Tool, ctx: Context, workdir: Path) -> str:
     """Completeness and contamination — the 'is this genome usable' answer."""
     path = ctx.out("checkm2", "quality_report.tsv")
@@ -1299,26 +1411,17 @@ def _section_checkm2(tool: Tool, ctx: Context, workdir: Path) -> str:
     rows = _read_tsv(path)
     if len(rows) < 2:
         return '<p class="missing">No genomes assessed.</p>'
-    header = rows[0]
-    try:
-        i_name = header.index("Name")
-        i_comp = header.index("Completeness")
-        i_cont = header.index("Contamination")
-    except ValueError:
+    quality = _checkm2_quality(rows, ctx.samples)
+    if quality is None:
         return _table(rows)
 
     found: dict[str, list[str]] = {}
-    for rec in rows[1:]:
-        if len(rec) <= max(i_name, i_comp, i_cont):
-            continue
-        comp = float(rec[i_comp]) if _numeric(rec[i_comp]) else 0.0
-        cont = float(rec[i_cont]) if _numeric(rec[i_cont]) else 0.0
+    for name, (comp, cont) in quality.items():
         # The MIMAG bands, from the one module that defines them: green at
         # >90%, so a genome at exactly 90.0% is amber. This read `>= 90` until
         # 2026-12-14, against the ">90%" printed above the table.
         comp_colour = _TIER_COLOUR[completeness_band(comp)]
         cont_colour = _TIER_COLOUR[contamination_band(cont)]
-        name = _sample_of(rec[i_name], ctx.samples)
         found[name] = [
             name,
             f"{_bar(comp, comp_colour)}{comp:.1f}%",
@@ -1519,14 +1622,7 @@ def _section_bakta(tool: Tool, ctx: Context, workdir: Path) -> str:
         gff = ctx.sample_out(sample, "bakta", f"{sample}.gff3")
         if not gff.exists():
             continue
-        counts: dict[str, int] = {}
-        with gff.open() as fh:
-            for line in fh:
-                if line.startswith("#"):
-                    continue
-                fields = line.split("\t")
-                if len(fields) > 2:
-                    counts[fields[2]] = counts.get(fields[2], 0) + 1
+        counts = _read_bakta(gff).counts
         found[sample] = [
             sample,
             f"{counts.get('CDS', 0):,}",
