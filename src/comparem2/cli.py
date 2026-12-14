@@ -720,7 +720,8 @@ def main(argv: list[str] | None = None) -> int:
                    help=f"cores for Snakemake (default: {DEFAULT_CORES}; under "
                         "a profile, left to the profile unless given)")
     p.add_argument("--until", nargs="*", default=None, metavar="TOOL",
-                   help="run only these tools and their dependencies")
+                   help="run only these tools and their dependencies; a view, "
+                        "such as mimag, runs the tools it reads")
     # `TOOL-FLAG`, not `TOOL--FLAG`: the flag keeps whatever dashes the tool
     # spells it with, so `skani-c=125` and `treecluster--threshold=0.1` are
     # both well-formed. Matches the error `parse_overrides` raises.

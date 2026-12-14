@@ -53,6 +53,9 @@ comparem2 *.fna --until seqkit checkm2 bakta amrfinder mlst mashtree treecluster
 Værktøjsnavne: `seqkit checkm2 gtdbtk bakta amrfinder mlst mashtree treecluster
 skani panaroo snp-dists fasttree carveme biosynthesis`.
 
+Én visning: `--until mimag` kører checkm2 og bakta og tilføjer MIMAG-tabellen
+over genomkvalitet.
+
 Afhængigheder: `amrfinder`, `panaroo`, `carveme` ← `bakta`; `snp-dists`,
 `fasttree` ← `panaroo`; `treecluster` ← `mashtree`; `biosynthesis` ← `carveme`.
 

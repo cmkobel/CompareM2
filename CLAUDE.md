@@ -92,8 +92,9 @@ src/comparem2/
                 for a queue, the process tree for a local one. Snakemake will
                 not do either for us — the docstring says why
   report.py     renders the HTML report
-  mimag.py      the MIMAG bounds, defined once with the comparator Bowers 2017
-                prints: the checkm2 colours read them
+  mimag.py      the MIMAG standard: its bounds, each defined once with the
+                comparator Bowers 2017 prints, and `classify`. The checkm2
+                colours and the `mimag` view both read it
   steps.py      the small steps a rule runs around a command (GTDB-Tk's merge,
                 panaroo's stale resume state)
   carve_scip.py the wrapper in front of `carve` — see the solver convention below
@@ -111,6 +112,12 @@ from `CATALOGUE`, Snakemake executes it, `report.py` renders the result.
 **Adding or changing a tool means editing `catalogue.py` and `guidance.py`.**
 Nothing else should need to know a tool exists. A test enforces that the two
 stay in step.
+
+**A view is the same, plus a renderer in `report.py`'s `SECTIONS`.** A view
+(`tools.View`) is a report section read across tools, with a name `--until`
+accepts and no rule: `closure()` swaps it for the tools it reads. There is
+one, `mimag`. Iterating `CATALOGUE` yields tools only, so a view moves none of
+the counts below. Tests require each view's guidance and renderer.
 
 ### Two things that follow from the design
 
@@ -150,7 +157,7 @@ move.
 
 ### Testing
 
-`tests/unit/test_v3.py`, 416 tests, ~35 s. This is the primary instrument: the
+`tests/unit/test_v3.py`, 435 tests, ~35 s. This is the primary instrument: the
 codebase is a generator, and a wrong wildcard produces a Snakefile that parses
 cleanly and builds the wrong DAG, which an end-to-end run catches slowly if at
 all. CI (`.github/workflows/unit.yaml`) runs it on 3.11–3.13 without pixi.

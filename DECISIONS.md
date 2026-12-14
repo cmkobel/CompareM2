@@ -4713,3 +4713,53 @@ use the same functions for its tiers, so the two cannot disagree.
 Report only, so nothing re-runs; `--report-only` shows it on an old run. Every
 other value draws as before, including 50.0% (amber), 5.0% and 10.0%
 contamination (amber and red).
+
+## 2026-12-14 — MIMAG tiers, as a view rather than a fifteenth tool
+
+The checkm2 section has said since 2026-09-02 that it shows only half of the
+MIMAG standard (Bowers et al. 2017). The other half is the 23S, 16S and 5S
+rRNA genes and a tRNA criterion, and Bakta's GFF3 already holds both. A
+`mimag` table now applies the whole standard, and `--until mimag` runs exactly
+checkm2 and bakta, so a user can ask for the table without knowing which
+tools it needs. The plan is
+[notes/MIMAG_PLAN_2026-12-14.md](notes/MIMAG_PLAN_2026-12-14.md). Five
+decisions, each made by Carl on the plan:
+
+1. **A view, not a rule.** A rule writing `mimag.tsv` would have needed no new
+   concept. It would also have been a nineteenth rule: a SLURM job to parse two
+   files, a `conda:` directive it never uses, and "15 tools" in every
+   document. Old runs would have needed a re-run, where a view renders under
+   `--report-only`. So `tools.View`: a name, a summary and the tools it reads,
+   which `Registry.closure()` swaps for those tools. **What it costs:** there
+   is no machine-readable tier on disk. Wanting one is the reason to write a
+   tool instead.
+2. **The table sits above the fourteen sections.** A view reads across the
+   sections below it, and a genome's quality decides how to read the rest of
+   them.
+3. **tRNA means 18 of the 20 amino acids.** The paper states the criterion
+   twice, and differently: Table 1 says "at least 18 tRNAs", the main text
+   "tRNAs for at least 18 of the 20 possible amino acids". The text's is more
+   specific and gives a reason. 18 tRNA genes is a bar nearly every genome
+   clears; 116_2 has 68.
+4. **10% contamination or more gets no tier.** Table 1 bounds every tier at
+   "<10%". The text's "All other SAGs and MAGs ... should be reported as
+   'low-quality drafts'" could be read as a catch-all. The CheckM2 paper
+   treats >10% as its own group, and a 95%-complete, 30%-contaminated genome
+   should not read like a clean 40% one.
+5. **A partial rRNA gene does not count.** The paper does not say. Bakta marks
+   a call covering 30–80% of its Rfam model, or one cut short, `pseudo=True`.
+   The CheckM2 paper paraphrases the criterion as "full-length 16S RNA". A
+   partial subunit is shown as `partial`, so the reason a genome is medium is
+   on the page.
+
+**The paper was read before any of this was written.** Bowers 2017 was read
+from the published PDF, and its two 2018 corrections touch no criterion.
+Bakta's markers were read from its 1.12 output on thylakoid, not from the
+source alone: `gene=rrs|rrl|rrf`; `pseudo=True` on a partial rRNA; a
+pseudo-tRNA keeps its `amino_acid=` and is marked `pseudogene=unknown`; `fMet`,
+`Ile2` and `SeC` spelled as tRNAscan-SE spells them. The parser excludes a
+pseudo-tRNA by its marker for exactly that reason.
+
+`--until` also stopped tracebacking. A name that is neither a tool nor a view
+used to raise `KeyError` from inside `closure()`. It now exits with the names
+that would have worked.

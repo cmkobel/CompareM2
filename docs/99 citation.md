@@ -104,6 +104,11 @@ Bakta calls Prodigal, Panaroo aligns with MAFFT.
   - Monk JM, Lloyd CJ, Brunk E, et al. (2017) iML1515, a knowledgebase that computes Escherichia coli traits. Nature Biotechnology 35:904–908. [doi:10.1038/nbt.3956](https://doi.org/10.1038/nbt.3956)
     <br>*Not run by the pipeline. It is the manually curated model the biosynthesis probe was validated against: the E. coli drafts in that section are checked against its answer, adenosylcobalamin the one compound neither makes.*
 
+### mimag (a view)
+
+  - Bowers RM, Kyrpides NC, Stepanauskas R, et al. (2017) Minimum information about a single amplified genome (MISAG) and a metagenome-assembled genome (MIMAG) of bacteria and archaea. Nature Biotechnology 35:725–731. [doi:10.1038/nbt.3893](https://doi.org/10.1038/nbt.3893)
+    <br>*The standard the mimag table applies. Not a tool, and nothing it defines is run: the tiers are read off CheckM2's and Bakta's output.*
+
 ## BibTeX
 
-All 24 distinct references are in `papers/tools.bib` in the repository, fetched from Crossref rather than hand-typed.
+All 25 distinct references are in `papers/tools.bib` in the repository, fetched from Crossref rather than hand-typed.

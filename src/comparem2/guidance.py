@@ -165,6 +165,14 @@ IML1515 = Citation("Monk JM, Lloyd CJ, Brunk E, et al. (2017) iML1515, a knowled
                         "biosynthesis probe was validated against: the E. coli drafts in "
                         "that section are checked against its answer, adenosylcobalamin "
                         "the one compound neither makes.")
+BOWERS = Citation("Bowers RM, Kyrpides NC, Stepanauskas R, et al. (2017) Minimum "
+                  "information about a single amplified genome (MISAG) and a "
+                  "metagenome-assembled genome (MIMAG) of bacteria and archaea. "
+                  "Nature Biotechnology 35:725–731",
+                  "10.1038/nbt.3893",
+                  note="The standard the mimag table applies. Not a tool, and nothing "
+                       "it defines is run: the tiers are read off CheckM2's and "
+                       "Bakta's output.")
 
 
 GUIDANCE: dict[str, Guidance] = {
@@ -244,7 +252,9 @@ GUIDANCE: dict[str, Guidance] = {
             ("Green and green is not MIMAG high quality",
              "The paper is explicit that \"CheckM2 does not detect nor rely on other MIMAG "
              "factors such as full-length 16S RNA or the presence of tRNAs\". These colours "
-             "cover only the completeness and contamination half of that standard."),
+             "cover only the completeness and contamination half of that standard. When "
+             "Bakta has run too, the mimag table at the top of the report applies the "
+             "whole of it."),
             ("Disagreement with a published CheckM1 number",
              "Expected, and usually CheckM2 is the one to trust. Across GTDB r202 the two "
              "agreed within 1% for 73% of completeness calls. The systematic exceptions are "
@@ -1086,6 +1096,79 @@ GUIDANCE: dict[str, Guidance] = {
         ),
         citation=CARVEME,
         also=(FBA, IML1515),
+    ),
+
+    # A view, not a tool: it reads checkm2's and bakta's outputs. Every number
+    # below is Bowers 2017's (papers/SUMMARIES.md, *mimag*), CheckM2's already
+    # quoted above, or Bakta's source, which the sentence names.
+    "mimag": Guidance(
+        blurb="Whether each genome meets the MIMAG standard's quality tiers: the "
+              "high-, medium- and low-quality drafts that genome reports and "
+              "databases ask for. It combines CheckM2's completeness and contamination "
+              "with the rRNA and tRNA genes Bakta found, and computes nothing that "
+              "those two sections do not already show.",
+        method="MIMAG is the Genomic Standards Consortium's reporting standard for "
+               "single amplified and metagenome-assembled genomes. A high-quality "
+               "draft is >90% complete with <5% contamination, and encodes the 23S, "
+               "16S and 5S rRNA genes and tRNAs for at least 18 of the 20 amino "
+               "acids. A medium-quality draft is ≥50% complete with <10% "
+               "contamination, and a low-quality draft <50% complete with <10% "
+               "contamination. Completeness and contamination are CheckM2's "
+               "estimates; the rRNA and tRNA genes are read from Bakta's annotation.",
+        reading=(
+            ("Tier",
+             "The highest tier whose every condition the genome meets. The "
+             "completeness bound for high quality is strict, so a genome at exactly "
+             "90.00% is a medium-quality draft; the medium bound is inclusive, so "
+             "50.00% is medium too."),
+            ("Short of high quality",
+             "Every condition the genome misses for a high-quality draft, each with "
+             "the bound it misses. Empty for a high-quality draft."),
+            ("23S, 16S, 5S",
+             "yes: at least one full-length gene. partial: only partial ones, which "
+             "do not count; Bakta 1.12 marks a call as partial when it covers 30–80% "
+             "of its Rfam model or is cut off by a contig end, and drops one under "
+             "30%. absent: neither. One full-length copy is enough, because the "
+             "standard asks whether the gene is present, not how many copies."),
+            ("tRNA amino acids",
+             "How many of the 20 standard amino acids have at least one tRNA gene. "
+             "The initiator tRNA counts as methionine and the AUA-reading Ile2 tRNA "
+             "as isoleucine. Selenocysteine, undetermined tRNAs and pseudo-tRNAs "
+             "count for nothing. A high-quality draft needs 18."),
+            ("No tier",
+             "Contamination of 10% or more. Every tier in the standard requires "
+             "less than 10%, so the genome is in none of them. That is this report's "
+             "reading: the paper's \"All other SAGs and MAGs\" sentence could be "
+             "taken to make it a low-quality draft."),
+        ),
+        caveats=(
+            "MIMAG is defined for single amplified genomes and MAGs, and the paper "
+            "does not address isolates. For an isolate, read the tier as a check on "
+            "the assembly rather than on the organism. That reading is this report's, "
+            "not the paper's.",
+            "The paper states the tRNA criterion twice. Table 1 says \"at least 18 "
+            "tRNAs\"; the main text says \"tRNAs for at least 18 of the 20 possible "
+            "amino acids\". This table applies the second, the more specific of the "
+            "two. Nearly every genome passes the first.",
+            "The paper says nothing about partial rRNA genes. This table counts only "
+            "full-length ones, following the CheckM2 paper's paraphrase of the "
+            "criterion as \"full-length 16S RNA\".",
+            "A high-quality draft also has an assembly condition, \"Multiple "
+            "fragments where gaps span repetitive regions\", which cannot be checked "
+            "from an assembly alone. A high tier here certifies the other conditions "
+            "and nothing about the assembly.",
+            "rRNA operons are long near-identical repeats, which short-read assemblers "
+            "routinely collapse or break, so an isolate can miss high quality over a "
+            "23S or 5S that is in the genome but not in the assembly. This is general "
+            "methodological caution, not a finding of either paper.",
+            "Completeness and contamination are predictions, with mean absolute "
+            "errors of 2.1±2.9% and 1.2±1.3 on high-quality genomes in CheckM2's own "
+            "benchmark, so genomes just either side of 90% or 5% are not meaningfully "
+            "different. The standard defines completeness as a marker-gene ratio, "
+            "which CheckM2 estimates by machine learning instead; the CheckM2 paper "
+            "bins its own benchmark by these same bands.",
+        ),
+        citation=BOWERS,
     ),
 }
 

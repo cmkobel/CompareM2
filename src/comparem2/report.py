@@ -51,10 +51,12 @@ from . import __version__
 from .biosynthesis import (ABSENT, COMPLETE, DE_NOVO, LB, NO_ROUTE, PANEL,
                            REFERENCE_MEDIA, UNIVERSE_CEILING, UPSTREAM)
 from .guidance import GUIDANCE, citations
-from .mimag import (HIGH_COMPLETENESS, HIGH_CONTAMINATION, RNAs, Tier,
-                    completeness_band, contamination_band,
+from .mimag import (HIGH_COMPLETENESS, HIGH_CONTAMINATION, MEDIUM_COMPLETENESS,
+                    RNAs, RRNA, TIER_CONTAMINATION, TRNA_AMINO_ACIDS, Tier,
+                    classify, completeness_band, contamination_band,
                     standard_amino_acid)
-from .tools import Completion, Context, Registry, Scope, Tool, completions
+from .tools import (Completion, Context, Registry, Scope, Tool, View,
+                    completions, counted)
 
 # The content column, in CSS pixels: 62rem of body minus 1.5rem of padding on
 # each side. Figures are drawn in these units and scaled with `max-width`, so
@@ -1641,6 +1643,88 @@ def _section_bakta(tool: Tool, ctx: Context, workdir: Path) -> str:
             + _absent_note(absent, len(ctx.samples)))
 
 
+def _swatch(colour: str) -> str:
+    """A small square of a band's colour, beside text that keeps the page's.
+
+    The bands' colours are drawn as fills everywhere else, never as text: as
+    text, the red and amber fall below a readable contrast on the dark scheme.
+    """
+    return (f'<span style="display:inline-block;width:.65em;height:.65em;'
+            f'border-radius:2px;background:{colour};margin-right:.4em;'
+            f'vertical-align:baseline"></span>')
+
+
+def _rrna_state(subunit: str, rnas: RNAs) -> str:
+    if subunit in rnas.rrna:
+        return "yes"
+    # Not "—": in every table here that means the tool produced nothing.
+    return "partial" if subunit in rnas.partial_rrna else "absent"
+
+
+def _tier_tally(tiers: list[Tier]) -> str:
+    """`3 high-quality drafts, 1 medium-quality draft, 1 with no tier`."""
+    parts = [counted(tiers.count(t), t.value, t.value + "s")
+             for t in (Tier.HIGH, Tier.MEDIUM, Tier.LOW) if t in tiers]
+    if Tier.NONE in tiers:
+        parts.append(f"{tiers.count(Tier.NONE)} with no tier")
+    return ", ".join(parts)
+
+
+def _section_mimag(view: View, ctx: Context, workdir: Path) -> str:
+    """The MIMAG tier of every genome that has both of its inputs.
+
+    Read through the same two readers as the checkm2 and bakta sections, so
+    this table cannot disagree with them about a genome's numbers, and judged
+    by `mimag.classify`, which uses the bounds the checkm2 colours use.
+    """
+    quality = _read_checkm2(ctx)
+    if quality is None:
+        return ('<p class="missing">CheckM2\'s table has no Completeness and '
+                "Contamination columns to read, so no tier can be given.</p>")
+
+    found: dict[str, list[str]] = {}
+    tiers: list[Tier] = []
+    for sample in ctx.samples:
+        gff = ctx.sample_out(sample, "bakta", f"{sample}.gff3")
+        if sample not in quality or not gff.exists():
+            continue
+        comp, cont = quality[sample]
+        rnas = _read_bakta(gff).rnas
+        verdict = classify(comp, cont, rnas)
+        tiers.append(verdict.tier)
+        found[sample] = [
+            sample,
+            _swatch(_TIER_COLOUR[verdict.tier]) + html.escape(verdict.tier.value),
+            html.escape("; ".join(verdict.short_of_high)),
+            f"{comp:.2f}%",
+            f"{cont:.2f}%",
+            *[_rrna_state(subunit, rnas) for subunit in RRNA],
+            f"{len(rnas.amino_acids)} of 20",
+        ]
+    if not found:
+        return ('<p class="missing">No genome has both a CheckM2 estimate and a '
+                "Bakta annotation yet.</p>")
+
+    rows, absent = _in_sample_order(found, ctx.samples, 9)
+    body = _raw_table(
+        [[html.escape(name), *cells] for name, *cells in rows],
+        header=["Genome", "Tier", "Short of high quality", "Completeness",
+                "Contamination", *RRNA, "tRNA amino acids"],
+        numeric_columns={3, 4, 8})
+    note = ""
+    if absent:
+        note = (f'<p class="note">{absent} of '
+                f"{counted(len(ctx.samples), 'genome', 'genomes')} lack a CheckM2 "
+                "estimate or a Bakta annotation; those rows are marked —.</p>")
+    return (f'<p class="summary">{_tier_tally(tiers)}. A high-quality draft is '
+            f"&gt;{HIGH_COMPLETENESS:g}% complete and &lt;{HIGH_CONTAMINATION:g}% "
+            "contaminated, with full-length 23S, 16S and 5S rRNA genes and tRNAs "
+            f"for at least {TRNA_AMINO_ACIDS} of the 20 amino acids. Medium is "
+            f"&ge;{MEDIUM_COMPLETENESS:g}% complete and low below that, both "
+            f"&lt;{TIER_CONTAMINATION:g}% contaminated. The standard's assembly "
+            "condition is not assessed.</p>" + body + note)
+
+
 def _section_amrfinder(tool: Tool, ctx: Context, workdir: Path) -> str:
     """Resistance classes per genome, as a presence grid.
 
@@ -2625,6 +2709,7 @@ def _section_biosynthesis(tool: Tool, ctx: Context, workdir: Path) -> str:
 
 
 SECTIONS = {
+    "mimag": _section_mimag,  # a view: rendered first, and it has no fallback
     "carveme": _section_carveme,
     "biosynthesis": _section_biosynthesis,
     "seqkit": _section_seqkit,

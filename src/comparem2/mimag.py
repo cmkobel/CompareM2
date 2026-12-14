@@ -22,8 +22,8 @@ from enum import Enum
 
 __all__ = ["HIGH_COMPLETENESS", "HIGH_CONTAMINATION", "MEDIUM_COMPLETENESS",
            "RNAs", "RRNA", "STANDARD_AMINO_ACIDS", "TIER_CONTAMINATION",
-           "TRNA_AMINO_ACIDS", "Tier", "completeness_band",
-           "contamination_band", "standard_amino_acid"]
+           "TRNA_AMINO_ACIDS", "Tier", "Verdict", "classify",
+           "completeness_band", "contamination_band", "standard_amino_acid"]
 
 
 class Tier(Enum):
@@ -122,3 +122,48 @@ class RNAs:
     partial_rrna: frozenset[str] = frozenset()
     # Which of the 20 have at least one tRNA that is not a pseudogene.
     amino_acids: frozenset[str] = frozenset()
+
+
+# --- the tier --------------------------------------------------------------
+
+
+@dataclass(frozen=True)
+class Verdict:
+    """One genome's tier, and why it is not high-quality draft."""
+
+    tier: Tier
+    # Every high-quality condition the genome misses, each with the bound it
+    # misses, in the order a reader checks them: completeness, contamination,
+    # rRNA, tRNA. Empty exactly when the tier is HIGH.
+    short_of_high: tuple[str, ...]
+
+
+def classify(completeness: float, contamination: float, rnas: RNAs) -> Verdict:
+    """Apply Table 1 to one genome.
+
+    Contamination is checked before completeness decides between medium and
+    low, because both of those require "<10%": at 10% or more the genome is
+    in no tier, however complete.
+    """
+    short: list[str] = []
+    if completeness_band(completeness) is not Tier.HIGH:
+        short.append(f"completeness {completeness:.2f}%, not >{HIGH_COMPLETENESS:g}%")
+    if contamination_band(contamination) is not Tier.HIGH:
+        short.append(f"contamination {contamination:.2f}%, not <{HIGH_CONTAMINATION:g}%")
+    for subunit in RRNA:
+        if subunit in rnas.partial_rrna:
+            short.append(f"{subunit} partial")
+        elif subunit not in rnas.rrna:
+            short.append(f"no {subunit}")
+    acids = len(rnas.amino_acids)
+    if acids < TRNA_AMINO_ACIDS:
+        short.append(f"tRNAs for {acids} of 20 amino acids, not {TRNA_AMINO_ACIDS}")
+
+    if contamination_band(contamination) is Tier.NONE:
+        tier = Tier.NONE
+    elif not short:
+        tier = Tier.HIGH
+    else:
+        # MEDIUM or LOW: contamination is under 10%, so completeness decides.
+        tier = Tier.LOW if completeness_band(completeness) is Tier.LOW else Tier.MEDIUM
+    return Verdict(tier, tuple(short))

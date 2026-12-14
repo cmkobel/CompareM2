@@ -31,7 +31,7 @@ import sys
 # purpose.
 from . import biosynthesis as biosynthesis_script
 from . import carve_scip, steps
-from .tools import Context, Database, Registry, Scope, Tool
+from .tools import Context, Database, Registry, Scope, Tool, View
 
 # --- Environments --------------------------------------------------
 # Six, grouped by dependency ecosystem. Every rule runs in one of them:
@@ -739,12 +739,27 @@ biosynthesis = Tool(
 )
 
 
+# --- Views ----------------------------------------------------------
+# Sections read across tools' outputs, with no rule of their own. Naming one
+# in `--until` runs exactly the tools it reads. See `tools.View`.
+
+# The MIMAG tiers (Bowers et al. 2017): CheckM2's completeness and
+# contamination, plus the rRNA and tRNA genes in Bakta's annotation. Both
+# halves were already on disk; the checkm2 section has said since 2026-09-02
+# that it shows only the first. `mimag.py` holds the standard.
+mimag = View(
+    name="mimag",
+    summary="The MIMAG quality tier of every genome: high-, medium- or low-quality draft.",
+    needs=("checkm2", "bakta"),
+)
+
+
 CATALOGUE = Registry([
     seqkit, checkm2, gtdbtk,
     bakta, amrfinder, mlst,
     mashtree, treecluster, skani,
     panaroo, snp_dists, fasttree,
     carveme, biosynthesis,
-])
+], views=[mimag])
 
-__all__ = ["CATALOGUE", "Context", "Database", "Scope", "Tool"]
+__all__ = ["CATALOGUE", "Context", "Database", "Scope", "Tool", "View"]

@@ -93,6 +93,9 @@ def test_catalogue_is_the_agreed_set():
     # a phenotype off it. The only tool here whose program is ours.
     assert "biosynthesis" in CATALOGUE
     assert CATALOGUE["biosynthesis"].needs == ("carveme",)
+    # One view, added 2026-12-14. Not a tool, so not among the fourteen.
+    assert [(v.name, v.needs) for v in CATALOGUE.views] == [("mimag", ("checkm2", "bakta"))]
+    assert "mimag" not in CATALOGUE
     # Removed 2026-09-02: a read-based metagenome profiler cannot take
     # assemblies, so its command could never have produced output.
     assert "sylph" not in CATALOGUE
@@ -277,6 +280,217 @@ def test_a_view_renders_first_and_only_when_its_tools_have_output(tmp_path, monk
     assert "Reads two tools." in body
     # Tools are still what the count above the report counts.
     assert "2 of 2 tools produced output" in body
+
+
+# --- the mimag view ------------------------------------------------------
+
+def _full_rnas():
+    from comparem2.mimag import RNAs, RRNA, STANDARD_AMINO_ACIDS
+    return RNAs(rrna=frozenset(RRNA), amino_acids=STANDARD_AMINO_ACIDS)
+
+
+@pytest.mark.parametrize("completeness, contamination, tier", [
+    (100.0, 0.0, "HIGH"),
+    (90.01, 4.99, "HIGH"),
+    (90.0, 1.0, "MEDIUM"),     # ">90%": strict
+    (95.0, 5.0, "MEDIUM"),     # "<5%": strict
+    (50.0, 9.99, "MEDIUM"),    # "≥50%": inclusive
+    (49.99, 9.99, "LOW"),
+    (0.0, 0.0, "LOW"),
+    (99.0, 10.0, "NONE"),      # "<10%" bounds every tier
+    (30.0, 35.0, "NONE"),
+])
+def test_classify_puts_each_boundary_where_table_1_does(completeness, contamination, tier):
+    from comparem2.mimag import Tier, classify
+    verdict = classify(completeness, contamination, _full_rnas())
+    assert verdict.tier is Tier[tier]
+    # Short of high is empty exactly when the tier is high.
+    assert (verdict.short_of_high == ()) == (verdict.tier is Tier.HIGH)
+
+
+def test_classify_says_what_keeps_a_genome_from_high_quality():
+    from comparem2.mimag import RNAs, STANDARD_AMINO_ACIDS, Tier, classify
+    seventeen = frozenset(sorted(STANDARD_AMINO_ACIDS)[:17])
+    draft = RNAs(rrna=frozenset({"5S"}), partial_rrna=frozenset({"16S"}),
+                 amino_acids=seventeen)
+    verdict = classify(97.31, 0.42, draft)
+    assert verdict.tier is Tier.MEDIUM
+    assert verdict.short_of_high == (
+        "no 23S", "16S partial", "tRNAs for 17 of 20 amino acids, not 18")
+
+    eighteen = RNAs(rrna=frozenset({"23S", "16S", "5S"}),
+                    amino_acids=frozenset(sorted(STANDARD_AMINO_ACIDS)[:18]))
+    assert classify(97.31, 0.42, eighteen).tier is Tier.HIGH
+
+    # Every miss is listed, in reading order, each with the bound it misses.
+    worst = classify(88.0, 12.5, RNAs())
+    assert worst.tier is Tier.NONE
+    assert worst.short_of_high == (
+        "completeness 88.00%, not >90%", "contamination 12.50%, not <5%",
+        "no 23S", "no 16S", "no 5S", "tRNAs for 0 of 20 amino acids, not 18")
+
+
+def _mimag_run(tmp_path, quality: dict, gffs: dict) -> Path:
+    """A results tree with CheckM2's table and some genomes' Bakta GFF3s."""
+    (tmp_path / "checkm2").mkdir(parents=True, exist_ok=True)
+    (tmp_path / "checkm2" / "quality_report.tsv").write_text(
+        "Name\tCompleteness\tContamination\n"
+        + "".join(f"{n}\t{a}\t{b}\n" for n, (a, b) in quality.items()))
+    for sample, text in gffs.items():
+        d = tmp_path / "samples" / sample / "bakta"
+        d.mkdir(parents=True, exist_ok=True)
+        (d / f"{sample}.gff3").write_text(text)
+    return tmp_path
+
+
+def _complete_gff3() -> str:
+    """The draft's lines plus a full 16S and 23S, and tRNAs for all 20."""
+    from comparem2.mimag import STANDARD_AMINO_ACIDS
+    head, fasta = BAKTA_DRAFT_GFF3.split("##FASTA\n")
+    trnas = "".join(
+        f"contig_1\ttRNAscan-SE\ttRNA\t{i}\t{i + 70}\t.\t+\t.\tID=X_{i};"
+        f"Name=tRNA-{a}(nnn);product=tRNA-{a}(nnn);anti_codon=nnn;amino_acid={a}\n"
+        for i, a in enumerate(sorted(STANDARD_AMINO_ACIDS), start=1000))
+    return head + BAKTA_FULL_16S_23S + trnas + "##FASTA\n" + fasta
+
+
+def _mimag_rows(body: str) -> dict[str, list[str]]:
+    table = body.split('<h2 id="mimag">')[1].split("<h2 ")[0]
+    rows = {}
+    for row in re.findall(r"<tr>(.*?)</tr>", table.split("<tbody>")[1]):
+        cells = [re.sub(r"<[^>]+>", "", c) for c in re.findall(r"<td[^>]*>(.*?)</td>", row)]
+        rows[html.unescape(cells[0])] = [html.unescape(c) for c in cells[1:]]
+    return rows
+
+
+def test_mimag_table_gives_every_genome_its_tier_and_the_reason(tmp_path):
+    complete = _complete_gff3()
+    run = _mimag_run(
+        tmp_path,
+        {"iso": (99.12, 0.31), "draft": (97.31, 0.42), "dirty": (98.0, 11.2),
+         "half": (55.0, 2.0), "noannot": (99.0, 0.1)},
+        {"iso": complete, "draft": BAKTA_DRAFT_GFF3, "dirty": complete,
+         "half": complete})
+    samples = ("draft", "iso", "dirty", "half", "noannot", "nocheck")
+    # Annotated, but absent from CheckM2's table.
+    (tmp_path / "samples" / "nocheck" / "bakta").mkdir(parents=True)
+    (tmp_path / "samples" / "nocheck" / "bakta" / "nocheck.gff3").write_text(complete)
+
+    body = render_report(CATALOGUE, ["mimag"], run, Path("db"), samples).read_text()
+    rows = _mimag_rows(body)
+    # Input order, every genome, the two without both inputs marked.
+    assert list(rows) == list(samples)
+    assert rows["iso"] == ["high-quality draft", "", "99.12%", "0.31%",
+                           "yes", "yes", "yes", "20 of 20"]
+    assert rows["draft"] == ["medium-quality draft",
+                             "no 23S; 16S partial; tRNAs for 2 of 20 amino acids, not 18",
+                             "97.31%", "0.42%", "absent", "partial", "yes", "2 of 20"]
+    assert rows["dirty"][0] == "no tier"
+    assert rows["dirty"][1] == "contamination 11.20%, not <5%"
+    assert rows["half"][:2] == ["medium-quality draft", "completeness 55.00%, not >90%"]
+    assert rows["noannot"] == ["—"] * 8
+    assert rows["nocheck"] == ["—"] * 8
+    assert "2 of 6 genomes lack a CheckM2 estimate or a Bakta annotation" in body
+    assert ("1 high-quality draft, 2 medium-quality drafts, 1 with no tier. "
+            "A high-quality draft is &gt;90% complete") in body
+    # The view is first, and the standard is cited because the table rendered.
+    assert body.index('<h2 id="mimag">') < body.index('<h2 id="checkm2">')
+    assert "doi:10.1038/nbt.3893" in body.split('<h2 id="methods">')[1]
+
+
+def test_mimag_is_absent_without_bakta_and_so_is_its_citation(tmp_path):
+    run = _mimag_run(tmp_path, {"A": (99.0, 0.5)}, {})
+    body = render_report(CATALOGUE, ["checkm2"], run, Path("db"), ("A",)).read_text()
+    assert 'id="mimag"' not in body
+    assert "10.1038/nbt.3893" not in body
+    # Not even with mimag asked for: bakta has produced nothing.
+    body = render_report(CATALOGUE, ["mimag"], run, Path("db"), ("A",)).read_text()
+    assert 'id="mimag"' not in body
+
+
+def test_a_full_run_shows_mimag_without_being_asked(tmp_path):
+    """A view renders whenever its tools ran, so `--until` naming it is one way
+    to get it, not the only one; a plain run, `selected=None`, gets it too."""
+    run = _mimag_run(tmp_path, {"A": (99.0, 0.5)}, {"A": _complete_gff3()})
+    for selected in (None, ["checkm2", "bakta"], ["mimag"], ["checkm2", "panaroo"]):
+        body = render_report(CATALOGUE, selected, run, Path("db"), ("A",)).read_text()
+        assert _mimag_rows(body)["A"][0] == "high-quality draft", selected
+
+
+def test_the_duplicate_pair_gets_identical_mimag_rows(tmp_path):
+    """The standing cross-check: the same genome twice, one name with a space
+    canonicalised away, must read identically in every section."""
+    gff = _complete_gff3()
+    run = _mimag_run(tmp_path, {"116_2": (99.98, 0.21), "116_2_duplicate": (99.98, 0.21)},
+                     {"116_2": gff, "116_2_duplicate": gff})
+    rows = _mimag_rows(render_report(CATALOGUE, ["mimag"], run, Path("db"),
+                                     ("116_2", "116_2_duplicate")).read_text())
+    assert rows["116_2"] == rows["116_2_duplicate"]
+
+
+def test_mimag_reads_the_numbers_the_checkm2_section_shows(tmp_path):
+    """One reader for both, so a genome cannot be 90.0% in one table and
+    something else in the other; and the band colour is the same object."""
+    run = _mimag_run(tmp_path, {"A": (90.0, 4.99)}, {"A": _complete_gff3()})
+    body = render_report(CATALOGUE, ["mimag"], run, Path("db"), ("A",)).read_text()
+    assert _mimag_rows(body)["A"][:4] == [
+        "medium-quality draft", "completeness 90.00%, not >90%", "90.00%", "4.99%"]
+    mimag_part = body.split('<h2 id="mimag">')[1].split('<h2 id="checkm2">')[0]
+    checkm2_part = body.split('<h2 id="checkm2">')[1].split("<h2 ")[0]
+    amber = "#b7791f"
+    assert f"background:{amber}" in mimag_part      # the tier swatch
+    assert f"background:{amber}" in checkm2_part    # the completeness bar
+
+
+def test_mimag_says_so_when_checkm2_has_no_columns_to_read(tmp_path):
+    (tmp_path / "checkm2").mkdir()
+    (tmp_path / "checkm2" / "quality_report.tsv").write_text("Bin\tScore\nA\t1\n")
+    d = tmp_path / "samples" / "A" / "bakta"
+    d.mkdir(parents=True)
+    (d / "A.gff3").write_text(_complete_gff3())
+    body = render_report(CATALOGUE, ["mimag"], tmp_path, Path("db"), ("A",)).read_text()
+    assert "no Completeness and Contamination columns" in body
+
+
+def test_every_view_has_a_renderer():
+    """A tool without a renderer falls back to a table of its output; a view
+    has no output of its own to fall back to."""
+    from comparem2.report import SECTIONS
+    for view in CATALOGUE.views:
+        assert view.name in SECTIONS, view.name
+
+
+def test_until_mimag_runs_checkm2_and_bakta_and_nothing_else(monkeypatch, tmp_path, capsys):
+    monkeypatch.delenv("INIT_CWD", raising=False)
+    monkeypatch.setattr(cli_mod, "missing_conda", lambda: None)
+    ran: list[list[str]] = []
+    monkeypatch.setattr(cli_mod, "run_snakemake", lambda cmd: ran.append(cmd) or 0)
+    (tmp_path / "a.fna").write_text(">c\nACGT\n")
+    out, db = tmp_path / "out", tmp_path / "db"
+    cli_mod.main([str(tmp_path / "a.fna"), "-o", str(out), "-d", str(db),
+                  "--until", "mimag", "--dry-run"])
+    err = capsys.readouterr().err
+    assert "1 assembly, 2 tools" in err
+    assert "to download: checkm2, bakta-light" in err
+    snakefile = (out / ".comparem2" / "Snakefile").read_text()
+    assert {m for m in re.findall(r"^rule (\w+):", snakefile, re.M)} == {
+        "all", "checkm2", "bakta", "download_checkm2", "download_bakta_light"}
+    assert sorted(p.name for p in (out / ".comparem2" / "envs").iterdir()) == [
+        "annotation.yaml", "basic.yaml", "checkm2.yaml"]
+    assert len(ran) == 1
+
+
+@pytest.mark.asyncio
+async def test_tui_seeds_a_views_tools_not_its_name():
+    """A view has no row, so a seeded name could never be unticked."""
+    pytest.importorskip("textual")
+    from comparem2.tui import ComparemTUI
+
+    app = ComparemTUI([], Path("results"), Path("databases"), SAMPLES, 4,
+                      selected=["mimag"])
+    async with app.run_test():
+        assert app.selected == {"checkm2", "bakta"}
+        assert "2 tools selected" in app.cost_text
 
 
 def test_every_tool_renders():
@@ -2208,9 +2422,11 @@ def test_every_tool_has_guidance():
     """The invariant that lets guidance live outside catalogue.py.
 
     Without this, adding a tool silently ships a section nobody can interpret,
-    which is the failure this whole module exists to prevent.
+    which is the failure this whole module exists to prevent. A view is held
+    to the same rule: it renders a section, so it explains one.
     """
-    assert set(GUIDANCE) == {t.name for t in CATALOGUE}
+    assert set(GUIDANCE) == ({t.name for t in CATALOGUE}
+                             | {v.name for v in CATALOGUE.views})
 
 
 def test_guidance_is_complete_and_attributed():
@@ -5847,6 +6063,8 @@ def test_hand_written_docs_name_real_tools_in_until_examples():
     root = Path(__file__).resolve().parents[2]
     every = [t.name for t in CATALOGUE]
     without_gtdb = sorted(n for n in every if n != "gtdbtk")
+    # A view is a name `--until` takes too, so naming one is not a typo.
+    accepted = set(every) | {v.name for v in CATALOGUE.views}
 
     for page in sorted((root / "docs").glob("*.md")):
         text = page.read_text()
@@ -5857,7 +6075,7 @@ def test_hand_written_docs_name_real_tools_in_until_examples():
             # tool; real tool names are lower-case.
             named = [w for w in block.replace("\\", "").split()
                      if w and w == w.lower()]
-            unknown = [n for n in named if n not in every]
+            unknown = [n for n in named if n not in accepted]
             assert not unknown, f"{page.name}: not tools: {unknown}"
             # A list this long is the "all but GTDB-Tk" example, and the whole
             # point of it is to be complete.
