@@ -2250,6 +2250,81 @@ def test_guidance_escapes_angle_brackets_into_entities(tmp_path):
     assert "<5%" not in body
 
 
+def test_mimag_bands_carry_the_comparators_table_1_prints():
+    """Bowers 2017, Table 1: ">90%" and "<5%" for high, "≥50%" and "<10%" for
+    medium. The first, second and fourth are strict and the third is not, so
+    each boundary value falls on exactly one side."""
+    from comparem2.mimag import Tier, completeness_band, contamination_band
+
+    assert completeness_band(100.0) is Tier.HIGH
+    assert completeness_band(90.01) is Tier.HIGH
+    assert completeness_band(90.0) is Tier.MEDIUM
+    assert completeness_band(50.0) is Tier.MEDIUM
+    assert completeness_band(49.99) is Tier.LOW
+    assert completeness_band(0.0) is Tier.LOW
+
+    assert contamination_band(0.0) is Tier.HIGH
+    assert contamination_band(4.99) is Tier.HIGH
+    assert contamination_band(5.0) is Tier.MEDIUM
+    assert contamination_band(9.99) is Tier.MEDIUM
+    assert contamination_band(10.0) is Tier.NONE
+    assert contamination_band(35.0) is Tier.NONE
+
+
+def _checkm2_colours(tmp_path, rows: list[tuple[str, float, float]]
+                     ) -> dict[str, tuple[str, str]]:
+    """Each genome's (completeness, contamination) bar colours, as rendered."""
+    from comparem2.report import _section_checkm2
+
+    d = tmp_path / "checkm2"
+    d.mkdir(parents=True, exist_ok=True)
+    (d / "quality_report.tsv").write_text(
+        "Name\tCompleteness\tContamination\n"
+        + "".join(f"{n}\t{a}\t{b}\n" for n, a, b in rows))
+    samples = tuple(n for n, _, _ in rows)
+    body = _section_checkm2(CATALOGUE["checkm2"],
+                            Context(tmp_path, Path("db"), 1, samples), tmp_path)
+    found = {}
+    for row in re.findall(r"<tr>(.*?)</tr>", body.split("<tbody>")[1]):
+        name = re.search(r"<td>([^<]+)</td>", row).group(1)
+        comp, cont = re.findall(r"background:(#[0-9a-f]{6})", row)
+        found[name] = (comp, cont)
+    return found
+
+
+def test_checkm2_colours_a_genome_at_exactly_90_percent_amber(tmp_path):
+    """Regression: completeness was green at `>= 90` while the sentence above
+    the table, and MIMAG, say ">90%". A genome at 90.0% looked high quality and
+    was not. The colours now come from `mimag.py`, which the tier will use too.
+    """
+    green, amber, red = "#2f855a", "#b7791f", "#9b2c2c"
+    colours = _checkm2_colours(tmp_path, [
+        ("at90", 90.0, 4.99), ("over90", 90.01, 5.0),
+        ("at50", 50.0, 9.99), ("under50", 49.99, 10.0),
+    ])
+    assert colours["at90"] == (amber, green)
+    assert colours["over90"] == (green, amber)
+    assert colours["at50"] == (amber, amber)
+    assert colours["under50"] == (red, red)
+
+
+def test_checkm2_prose_states_the_bound_its_colours_use(tmp_path):
+    """The guidance said "≥90%" and the page said ">90%" over one table."""
+    from comparem2.mimag import HIGH_COMPLETENESS, HIGH_CONTAMINATION
+
+    reading = dict(GUIDANCE["checkm2"].reading)["Completeness"]
+    assert f">{HIGH_COMPLETENESS:g}%" in reading
+    assert "≥90" not in reading and ">=90" not in reading
+
+    d = tmp_path / "checkm2"
+    d.mkdir(parents=True)
+    (d / "quality_report.tsv").write_text(
+        "Name\tCompleteness\tContamination\nA\t99.1\t0.4\n")
+    body = render_report(CATALOGUE, ["checkm2"], tmp_path, Path("db"), ("A",)).read_text()
+    assert (f"&gt;{HIGH_COMPLETENESS:g}% complete, "
+            f"&lt;{HIGH_CONTAMINATION:g}% contaminated") in body
+
+
 # --- TUI -----------------------------------------------------------
 
 @pytest.mark.asyncio

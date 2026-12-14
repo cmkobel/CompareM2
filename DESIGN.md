@@ -38,6 +38,7 @@ src/comparem2/
   steps.py      the small steps a rule runs around a command
   carve_scip.py the wrapper in front of `carve`
   biosynthesis.py  the one tool that is ours
+  mimag.py      the MIMAG bounds, each defined once
   demo/         the bundled plasmids behind `--demo`
 ```
 
@@ -492,6 +493,13 @@ something already published. The post-mortems are in
   result, the sentence says so. Confabulation dressed as insight is the failure
   mode that reads best, so it gets a deterministic gate rather than a second
   opinion.
+- **A threshold the report draws is defined once, with the comparator its
+  source prints.** The MIMAG bounds live in `mimag.py` and nowhere else; the
+  checkm2 colours, the sentence above that table and the `mimag` tiers all
+  read them. Before that module the colours said `>= 90` and the sentence
+  said ">90%", over the same rows, so a genome at exactly 90.0% was drawn
+  high quality and was not. The two had been written side by side, and
+  nothing compared them. A test pins each boundary value to one side.
 - **A compound on the biosynthesis panel is probed in the form its pathway ends
   at, and no two members may come from one nutrient family.** Free thiamine,
   folate and lipoate are salvage substrates rather than biosynthetic products:

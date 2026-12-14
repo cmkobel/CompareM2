@@ -4693,3 +4693,23 @@ exist before 2.9.0, so passing it under `gtdbtk>=2.7` breaks every
 environment built before 2026-12-07. Adding it means raising the floor to
 `>=2.9` in the same commit. Snakemake then rebuilds the `gtdbtk` environment
 for everyone, once. Both wait for Run 2b.
+
+## 2026-12-14 — the checkm2 colours move onto MIMAG's own comparators
+
+The checkm2 section coloured completeness green at `comp >= 90`, and its
+guidance said "≥90%". The sentence the report prints above the same table
+says ">90%", and so does MIMAG (Bowers et al. 2017, Table 1, read from the
+PDF). A genome at exactly 90.0% was drawn as high quality and is not.
+SUMMARIES.md had recorded both values since 2026-09-02, the comparator in its
+own description and the quote in its table, without comparing them.
+
+**Decided: the bounds are defined once, in `src/comparem2/mimag.py`, with the
+comparator the paper prints.** `>90%` and `<5%` for high are strict, `≥50%`
+for medium is inclusive, `<10%` for both medium and low is strict. The checkm2
+colours and the sentence above the table now read them. The `mimag` view will
+use the same functions for its tiers, so the two cannot disagree.
+
+**What a user sees:** a genome at exactly 90.0% complete is amber, not green.
+Report only, so nothing re-runs; `--report-only` shows it on an old run. Every
+other value draws as before, including 50.0% (amber), 5.0% and 10.0%
+contamination (amber and red).

@@ -47,6 +47,8 @@ from . import __version__
 from .biosynthesis import (ABSENT, COMPLETE, DE_NOVO, LB, NO_ROUTE, PANEL,
                            REFERENCE_MEDIA, UNIVERSE_CEILING, UPSTREAM)
 from .guidance import GUIDANCE, citations
+from .mimag import (HIGH_COMPLETENESS, HIGH_CONTAMINATION, Tier,
+                    completeness_band, contamination_band)
 from .tools import Completion, Context, Registry, Scope, Tool, completions
 
 # The content column, in CSS pixels: 62rem of body minus 1.5rem of padding on
@@ -1282,6 +1284,13 @@ def _bar(value: float, colour: str, width: int = 90) -> str:
     )
 
 
+# What each band looks like, wherever a band is drawn. Medium and low are the
+# CheckM2 section's amber and red; `NONE` is contamination at 10% or more,
+# which that section has always drawn red.
+_TIER_COLOUR = {Tier.HIGH: "#2f855a", Tier.MEDIUM: "#b7791f",
+                Tier.LOW: "#9b2c2c", Tier.NONE: "#9b2c2c"}
+
+
 def _section_checkm2(tool: Tool, ctx: Context, workdir: Path) -> str:
     """Completeness and contamination — the 'is this genome usable' answer."""
     path = ctx.out("checkm2", "quality_report.tsv")
@@ -1304,9 +1313,11 @@ def _section_checkm2(tool: Tool, ctx: Context, workdir: Path) -> str:
             continue
         comp = float(rec[i_comp]) if _numeric(rec[i_comp]) else 0.0
         cont = float(rec[i_cont]) if _numeric(rec[i_cont]) else 0.0
-        # MIMAG-style reading: high quality is >90% complete, <5% contaminated.
-        comp_colour = "#2f855a" if comp >= 90 else ("#b7791f" if comp >= 50 else "#9b2c2c")
-        cont_colour = "#2f855a" if cont < 5 else ("#b7791f" if cont < 10 else "#9b2c2c")
+        # The MIMAG bands, from the one module that defines them: green at
+        # >90%, so a genome at exactly 90.0% is amber. This read `>= 90` until
+        # 2026-12-14, against the ">90%" printed above the table.
+        comp_colour = _TIER_COLOUR[completeness_band(comp)]
+        cont_colour = _TIER_COLOUR[contamination_band(cont)]
         name = _sample_of(rec[i_name], ctx.samples)
         found[name] = [
             name,
@@ -1319,7 +1330,8 @@ def _section_checkm2(tool: Tool, ctx: Context, workdir: Path) -> str:
         [[html.escape(name), *cells] for name, *cells in rows_out],
         header=["Genome", "Completeness", "Contamination"], numeric_columns={1, 2})
     return ('<p class="summary">Green is high quality by MIMAG conventions: '
-            "&gt;90% complete, &lt;5% contaminated. Contamination bars are "
+            f"&gt;{HIGH_COMPLETENESS:g}% complete, &lt;{HIGH_CONTAMINATION:g}% "
+            "contaminated. Contamination bars are "
             'scaled &times;5 so small values stay visible.</p>'
             + body + _absent_note(absent, len(ctx.samples)))
 

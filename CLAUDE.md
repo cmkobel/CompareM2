@@ -92,6 +92,8 @@ src/comparem2/
                 for a queue, the process tree for a local one. Snakemake will
                 not do either for us — the docstring says why
   report.py     renders the HTML report
+  mimag.py      the MIMAG bounds, defined once with the comparator Bowers 2017
+                prints: the checkm2 colours read them
   steps.py      the small steps a rule runs around a command (GTDB-Tk's merge,
                 panaroo's stale resume state)
   carve_scip.py the wrapper in front of `carve` — see the solver convention below
@@ -148,7 +150,7 @@ move.
 
 ### Testing
 
-`tests/unit/test_v3.py`, 401 tests, ~35 s. This is the primary instrument: the
+`tests/unit/test_v3.py`, 404 tests, ~35 s. This is the primary instrument: the
 codebase is a generator, and a wrong wildcard produces a Snakefile that parses
 cleanly and builds the wrong DAG, which an end-to-end run catches slowly if at
 all. CI (`.github/workflows/unit.yaml`) runs it on 3.11–3.13 without pixi.

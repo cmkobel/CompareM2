@@ -89,7 +89,7 @@ checkm2 predict --threads 8 --database_path ~/.comparem2/databases/checkm2/check
 
 **Reading the output**
 
-  - *Completeness*: Green is ≥90%, amber 50–90%, red <50%, matching the MIMAG bands the paper uses. Mean absolute error was 2.1±2.9% on high-quality genomes and 3.1±3.3% on medium, low-quality and highly contaminated ones, so a 92% and a 94% genome are not meaningfully different.
+  - *Completeness*: Green is >90%, amber 50–90% (90.0% itself is amber), red <50%: the MIMAG bands the paper uses. Mean absolute error was 2.1±2.9% on high-quality genomes and 3.1±3.3% on medium, low-quality and highly contaminated ones, so a 92% and a 94% genome are not meaningfully different.
   - *Contamination*: The predicted percentage of material that does not belong, including a second copy of something already present. Green is <5%, amber 5–10%, red ≥10%; the paper treats >10% as its own category rather than a quality tier. Mean absolute error was 1.2±1.3 on high-quality genomes.
   - *The contamination bar*: Scaled ×5 by this report so that values of 1–2% stay visible. Compare the printed numbers, never the bar widths.
   - *Green and green is not MIMAG high quality*: The paper is explicit that "CheckM2 does not detect nor rely on other MIMAG factors such as full-length 16S RNA or the presence of tRNAs". These colours cover only the completeness and contamination half of that standard.

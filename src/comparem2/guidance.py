@@ -229,8 +229,8 @@ GUIDANCE: dict[str, Guidance] = {
                "known quality. There is no taxonomic assignment step at any point.",
         reading=(
             ("Completeness",
-             "Green is ≥90%, amber 50–90%, red <50%, matching the MIMAG bands the paper "
-             "uses. Mean absolute error was 2.1±2.9% on high-quality genomes and 3.1±3.3% "
+             "Green is >90%, amber 50–90% (90.0% itself is amber), red <50%: the "
+             "MIMAG bands the paper uses. Mean absolute error was 2.1±2.9% on high-quality genomes and 3.1±3.3% "
              "on medium, low-quality and highly contaminated ones, so a 92% and a 94% "
              "genome are not meaningfully different."),
             ("Contamination",

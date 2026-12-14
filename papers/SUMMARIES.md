@@ -140,7 +140,7 @@ classification step.
 ### Reading the output
 
 **Completeness (%).** The predicted fraction of the organism's genome present in this assembly. Green in the
-report is >=90%, amber 50-90%, red <50%, matching the MIMAG bands the paper uses (high
+report is >90%, amber 50-90% (90.0% itself is amber), red <50%, matching the MIMAG bands the paper uses (high
 quality >90% complete, medium 50-90%, low <50%). Treat it as an estimate with real error:
 benchmarking on simulated RefSeq r202 genomes gave a mean absolute error of 2.1+/-2.9% for
 high-quality genomes and 3.1+/-3.3% for medium/low-quality and highly contaminated ones. A
