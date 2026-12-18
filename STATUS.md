@@ -2980,6 +2980,15 @@ cancelled again for the same reason and has built on macOS in earlier weeks.
 placement trees, so gPlace is installed and never run, on any platform. A
 placement on arm is the step after `notes/GTDBTK_2.9_PLAN_2026-12-10.md`.
 
+*Later the same day, with the macOS refusal replaced by a warning*
+(DECISIONS.md): run 50366532739. **`comparem2 --demo` as a user types it
+passed on macOS** for the first time in CI. It printed the warning, gave
+`check.py demo`'s four checks (pair identical in seqkit, 100.00% ANI in
+skani, joined at 0 in mashtree), and the second run found nothing to do. The
+macOS `gtdbtk` job, now unpatched, gave the same four classifications. Every
+other job passed except `build (basic, macos-latest)`, which never got a
+runner. The macOS `demo` built that environment and ran in it.
+
 ## Databases
 
 | Database | Download | On disk | Note |
