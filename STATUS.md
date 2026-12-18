@@ -97,14 +97,22 @@ Panaroo differs, and snp-dists and FastTree with it, because the fresh
 - D39/R6 still 55 SNPs, and the other pairs 2–221 more;
 - the same tree topology, with branch lengths moving in the third digit.
 
-**Not done: the example report.** `docs/assets/example-report.html` predates
-views, so it has no MIMAG table. The run it was rendered from is on GenomeDK.
-`--report-only` over it adds the table and re-runs nothing.
+**The example report is now this run**, rendered over it on 2026-12-18 with
+the title and a relative command passed explicitly (181,781 bytes). It differs
+from the run's own report only in the title and provenance line, and it holds
+no absolute path. The GenomeDK run it replaces is no longer reachable from the
+maintainer's account, so `--report-only` over it was not an option.
+`docs/07` was checked figure by figure against this run: the D39/R6 branch
+lengths (1.6e-5, 3.7e-5), the tree topology, and the 530 and 85 reactions
+unique to R6 and D39 all hold. The filtered core alignment is now 1,079,083
+columns. The shared-reaction figure was 1,048 and is 1,049: D39 has 1,134
+reactions, 85 of them its own, and the SBML files agree.
 
 ## The docs showcase run: eight genomes, all fourteen tools, through SLURM
 
 **Superseded as the checked-in report on 2026-10-09** by the 3.5.0 run (see
-*The 3.5.0 release check, on GenomeDK*). What follows describes the 2026-09-08
+*The 3.5.0 release check, on GenomeDK*). That run was in turn superseded
+on 2026-12-18 by the thylakoid run under *The mimag view*. What follows describes the 2026-09-08
 run and its copies, which are still in `results_showcase` on GenomeDK.
 
 2026-09-08 on GenomeDK. Eight complete *Streptococcus mitis* group genomes

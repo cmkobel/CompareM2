@@ -27,7 +27,11 @@ close relatives that make the species boundary interesting.
 
 All eight are 2.04–2.25 Mb with 1,992–2,242 coding sequences, and CheckM2 puts
 every one at 100.0% complete (*S. mitis* B6 at 99.97%) with 0.09–0.38%
-contamination. Nothing below is an artefact of a poor assembly.
+contamination. Nothing below is an artefact of a poor assembly, and the
+report's first table, the MIMAG tiers, calls all eight high-quality drafts.
+*S. pseudopneumoniae* is the closest to the line: one rRNA operon, and tRNAs
+for 19 of the 20 amino acids, with no valine tRNA, where the standard asks
+for 18.
 
 ## Four things worth checking in it
 
@@ -35,7 +39,7 @@ contamination. Nothing below is an artefact of a poor assembly.
 
 R6 is a laboratory derivative of D39 that lost its capsule locus, and the
 report independently recovers that: 100.00% ANI, 55 SNPs across a
-1,077,439-column filtered core alignment, the same ST595, branch lengths of
+1,079,083-column filtered core alignment, the same ST595, branch lengths of
 1.6e-5 and 3.7e-5 from their common ancestor, and one AMR gene each. A near-identical pair
 is the cheapest sanity check you can put in a run, and it is worth doing with
 your own data. See [what the report gets wrong
@@ -68,20 +72,16 @@ a genome outside it gets no ST instead of a wrong one.
 The metabolism sections disagree with themselves on this set, and the D39/R6
 pair is what shows it. The biosynthesis panel calls 18 of 30 compounds *de
 novo* for D39 and 0 for R6, flipping 20 of the 30 in one direction, for two
-genomes 55 SNPs apart. Their CarveMe models share 1,048 reactions, with 530
+genomes 55 SNPs apart. Their CarveMe models share 1,049 reactions, with 530
 unique to R6 and 85 unique to D39.
 
-(The run is CompareM2 3.5.0 on GenomeDK, 2026-10-09. The report was
-re-rendered over that same run on 2026-11-11, which is why its header names a
-later version: no tool was re-run, and only the biosynthesis section's prose
-changed. The run replaced a 2026-09-08 run, and the two agree everywhere
-except where 3.5.0 meant them to differ. The eight CarveMe models have the same reaction sets, and every
-biosynthesis verdict is the same. snp-dists and FastTree now read Panaroo's
-*filtered* core alignment: 8.9% fewer columns, 11–21% fewer SNPs per pair
-(D39/R6 went from 65 to 55), and one of the tree's five splits moved, with
-ATCC700669 now sister to P1031. The panel has been 30 compounds since
-2026-09-10. Biotin and ubiquinone-8 were dropped for being *no route* in every
-CarveMe draft measured, and neither was ever *de novo*.)
+(The run is CompareM2 3.5.2 on thylakoid, 2026-12-18, from the branch that
+added the MIMAG table. It replaced a GenomeDK run of 2026-10-09 that is no
+longer reachable, and the two agree everywhere except Panaroo and what reads
+its alignment. This run solved Panaroo 1.8.1 where that one had 1.8.0: 1,254
+core genes against 1,252, a core alignment 1,644 columns longer, every SNP
+distance but D39/R6's 2–221 higher, and the same tree topology. The other
+ten tools' sections are identical, the mashtree included.)
 
 The cause is in the model reconstruction and not in the panel, and it is
 specific: four of the eight models cannot take up ammonium. M9's only nitrogen
@@ -136,20 +136,19 @@ We would rather ship a showcase that says this than one that hides it.
 
 ## How it was produced
 
-On GenomeDK, submitting to SLURM through a Snakemake profile:
+On one 24-core Linux machine, without a queue:
 
 ```bash
-comparem2 showcase_genomes/*.fna -o results_showcase --profile profiles/showcase
+comparem2 showcase_genomes/*.fna -o showcase -d db --conda-prefix envs --cores 24
 ```
 
-That is the command in the report's own provenance header, with the cluster's
-absolute path prefix removed so it reads as something you could type.
+That is the command in the report's own provenance header, with the absolute
+path prefix removed so it reads as something you could type.
 
-The timings are from the 2026-09-08 run this one replaced: CompareM2 3.3.0,
-53 jobs, six conda environments deployed by Snakemake.
-Thirteen of the fourteen tools finished in 25 minutes of wall time
-(12:44:14 → 13:09) across the queue. GTDB-Tk then waited on its database: a
-one-time 60.8 GB download that took 2 h 15 m at a measured 10.8 MB/s, after
+All 51 jobs took 15 minutes, including building three of the six conda
+environments. The databases were already in place apart from AMRFinder's.
+GTDB-Tk's is the one that costs time: in the 2026-09-08 run on GenomeDK it was
+a one-time 60.8 GB download that took 2 h 15 m at a measured 10.8 MB/s, after
 which classification itself took under a minute for all eight genomes. That
 download is why [`comparem2 --setup`](10 installation.md) and the printed cost
 estimate exist, and why you should consider

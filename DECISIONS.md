@@ -4763,3 +4763,27 @@ pseudo-tRNA by its marker for exactly that reason.
 `--until` also stopped tracebacking. A name that is neither a tool nor a view
 used to raise `KeyError` from inside `closure()`. It now exits with the names
 that would have worked.
+
+## 2026-12-18 — the example report is re-run on thylakoid, not re-rendered
+
+The example report needed the mimag table, and every earlier refresh had
+re-rendered over the GenomeDK run of 2026-10-09 so that no number moved. That
+run is no longer reachable from the maintainer's account. So the eight genomes
+were run again, all fourteen tools, on thylakoid from the `mimag` branch, and
+the report was rendered over that run. Carl chose this over the two
+alternatives:
+
+- **Splicing the mimag section into the old report.** It was possible, since
+  the CheckM2 and Bakta sections of the two runs are byte-identical HTML, and
+  the table reads nothing else. It would have put one run's table under
+  another run's provenance line.
+- **Waiting for GenomeDK**, Carl's first choice. With the old run out of
+  reach it meant a fresh run either way, and thylakoid had one finished.
+
+**What it costs: Panaroo moved.** The fresh `perl` environment solved to
+panaroo 1.8.1 where the old run had 1.8.0, so Panaroo, snp-dists and FastTree
+differ slightly: 1,254 core genes against 1,252, D39/R6 still 55 SNPs, and the
+same topology. The other ten tool sections are byte-identical. `docs/07` was
+re-checked against the new run and says which run it describes; its "How it
+was produced" is no longer a SLURM run. The 2026-09-08 GTDB download timing
+stays, labelled as that run's.
