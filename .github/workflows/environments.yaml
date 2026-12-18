@@ -19,16 +19,16 @@ name: environments
 # because its database is trimmed to 40 MB — see the job.
 #
 # `build` runs on three platforms: x86-64 Linux, linux-aarch64, and macOS on
-# Apple silicon (`macos-latest` is arm64). `demo` runs on the two Linux ones;
-# on macOS `comparem2` refuses to start, so only the environments are checked
-# there. GitHub has no `-latest` label for Linux arm, so that runner is named
+# Apple silicon (`macos-latest` is arm64), and so do `demo` and `gtdbtk`.
+# On macOS and Linux arm `comparem2` runs with a warning naming the tools
+# known to fail there (`catalogue.KNOWN_BROKEN`); none of them is in these two
+# jobs. GitHub has no `-latest` label for Linux arm, so that runner is named
 # by version, and 26.04 is what `ubuntu-latest` moves to in November 2026
 # (runner-images#14748): the two then differ in architecture alone, and arm
 # gets the newest glibc, which is what caught checkm2 on x86 (STATUS.md). The
 # arm image was still a public preview when this was written
 # (runner-images#14226). Move it by hand. None of this makes arm supported; it
-# is the check that says whether it could be. `gtdbtk` runs on all three,
-# macOS included, by switching off the refusal — see the job.
+# is the check that says whether it could be.
 
 on:
   schedule:
@@ -101,7 +101,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        runner: [ubuntu-latest, ubuntu-26.04-arm]
+        runner: [ubuntu-latest, ubuntu-26.04-arm, macos-latest]
     defaults:
       run:
         shell: bash -el {0}
@@ -156,11 +156,7 @@ jobs:
     #
     # On all three platforms since GTDB-Tk 2.9.0, which replaced pplacer (a
     # linux-64-only build) with gPlace and carries Ecogenomics/GTDBTk#723, the
-    # fix for the hang at gene calling under macOS's `spawn`. On macOS
-    # `comparem2` refuses to start, so the run there calls `main()` with that
-    # check switched off and nothing else changed, as arm_probe.sh does.
-    # Passing here does not lift the refusal: the other tools are a separate
-    # question (DECISIONS.md, 2026-11-10).
+    # fix for the hang at gene calling under macOS's `spawn`.
     runs-on: ${{ matrix.runner }}
     strategy:
       fail-fast: false
@@ -199,13 +195,6 @@ jobs:
       - name: Run GTDB-Tk on the four test genomes
         run: |
           unzip -o -q tests/E._faecium/fna.zip -d tests/E._faecium
-          if [ "$RUNNER_OS" = macOS ]; then
-            comparem2() {
-              python -c 'import sys, comparem2.cli as c
-          c.unsupported_platform = lambda: None
-          sys.exit(c.main(sys.argv[1:]))' "$@"
-            }
-          fi
           comparem2 tests/E._faecium/*.fna --until gtdbtk \
             --databases "$RUNNER_TEMP/db" --output "$RUNNER_TEMP/out" \
             --conda-prefix "$RUNNER_TEMP/envs"

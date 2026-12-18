@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import argparse
 import os
+import platform
 import re
 import shlex
 import shutil
@@ -21,7 +22,7 @@ from pathlib import Path
 
 from . import __version__
 from . import demo
-from .catalogue import CATALOGUE
+from .catalogue import CATALOGUE, KNOWN_BROKEN
 from .report import render_report
 from .runner import queue_retries_flag
 from .snakefile import prepare, render_envs
@@ -223,22 +224,62 @@ def run_settings(workdir: Path, databases: Path, conda_prefix: Path | None,
     ]
 
 
+def host_platform() -> str:
+    """Where this is running, as the user would name it: "Linux", "Linux on
+    arm", "macOS", "Windows", or `sys.platform` for anything else."""
+    if sys.platform.startswith("linux"):
+        return ("Linux on arm" if platform.machine() in ("aarch64", "arm64")
+                else "Linux")
+    return {"darwin": "macOS", "win32": "Windows"}.get(sys.platform, sys.platform)
+
+
 def unsupported_platform() -> str | None:
     """The platform's name if the pipeline is refused on it, else None.
 
-    Not every tool runs off Linux: on macOS all six environments install since
-    GTDB-Tk 2.9.0 (2026-12), but checkm2 dies under `spawn` there (STATUS.md,
-    *macOS arm64, end to end*), and on Windows five tools have no build at
-    all. On macOS, `--demo` used to get 14 s into a conda solve and
-    die on an "unsatisfiable" naming panaroo and prokka, which the demo does
-    not even use (2026-10-12) — read as a broken package rather than as the
-    wrong machine. Linux on arm is let through: which tools work there is a
-    per-tool question this cannot answer (STATUS.md, *linux-aarch64, end to
-    end*).
+    Refused only where tools cannot even be installed: on Windows five have
+    no build at all. macOS and Linux on arm run, with a warning
+    (`platform_warning`). Both used to be weighed the other way. On macOS,
+    `--demo` once got 14 s into a conda solve and died on an "unsatisfiable"
+    naming panaroo and prokka (2026-10-12), and the refusal that followed
+    blocked every tool for one that fails, so `--until seqkit` was refused
+    too. Since GTDB-Tk 2.9.0 all six environments install there, and the one
+    failure through the pipeline is checkm2 (DECISIONS.md, 2026-12-18).
     """
-    if sys.platform.startswith("linux"):
+    name = host_platform()
+    return None if name in ("Linux", "Linux on arm", "macOS") else name
+
+
+def platform_warning(selected: list[str] | None, keep_going: bool) -> str | None:
+    """What to say before a run on a platform that runs but is not supported.
+
+    Names only what this run would reach: the tool in `KNOWN_BROKEN`, then
+    every tool and view that reads its output, which Snakemake never starts
+    once it has failed. None on x86-64 Linux.
+    """
+    name = host_platform()
+    if name == "Linux":
         return None
-    return {"darwin": "macOS", "win32": "Windows"}.get(sys.platform, sys.platform)
+    tools = CATALOGUE.closure(selected)
+    present = {t.name for t in tools}
+    failures = []
+    for tool, why in KNOWN_BROKEN.get(name, {}).items():
+        if tool not in present:
+            continue
+        downstream = [t.name for t in tools if t.name != tool
+                      and tool in {d.name for d in CATALOGUE.closure([t.name])}]
+        downstream += [f"the {v.name} view" for v in CATALOGUE.views_for(selected)
+                       if tool in v.needs]
+        with_it = (", ".join(downstream[:-1]) + " and " + downstream[-1]
+                   if len(downstream) > 1 else "".join(downstream))
+        failures.append(f"{tool} ({why})"
+                        + (f", and with it {with_it}" if downstream else ""))
+    lines = [f"warning: CompareM2 is not supported on {name} yet."]
+    if failures:
+        lines += ["Known to fail here: " + "; ".join(failures) + "."]
+        if not keep_going:
+            lines += ["Add --keep-going to finish the other tools; without it "
+                      "the run stops at the first failure."]
+    return "\n".join(lines)
 
 
 def missing_conda() -> str | None:
@@ -806,13 +847,14 @@ def main(argv: list[str] | None = None) -> int:
     refuse_unsafe(resolve(args.databases or default_databases(), base), "--databases")
 
     # Before `--demo` unpacks anything. A dry run and a report only read; they
-    # deploy nothing, and both work here.
+    # deploy nothing, and both work here. macOS and Linux on arm are not
+    # refused but warned, below, once the run's tools are known.
     unsupported = unsupported_platform()
     if unsupported and not (args.dry_run or args.report_only or args.unlock):
         raise SystemExit(
             f"CompareM2 does not run on {unsupported} yet: not all of its tools "
-            "can be installed there. --dry-run and --report-only work here; run "
-            "the analysis itself on a Linux machine.")
+            "can be installed there. --dry-run and --report-only work here; "
+            "run the analysis itself on a Linux machine.")
 
     if args.setup:
         # Rejected rather than ignored: a command naming genomes that are never
@@ -929,6 +971,12 @@ def main(argv: list[str] | None = None) -> int:
     tools = CATALOGUE.closure(args.until)
     print(f"{counted(len(samples), 'assembly', 'assemblies')}, "
           f"{counted(len(tools), 'tool', 'tools')}", file=sys.stderr)
+
+    # After the count, so it is read against what this run will do: `--demo`
+    # reaches no tool known to fail on macOS, a full run does.
+    if not args.report_only and (warning := platform_warning(
+            args.until, args.keep_going)):
+        print(warning, file=sys.stderr)
 
     # The rule a failed run already follows: a report describing no results is
     # worse than no report. Here it was also announced with a download nobody

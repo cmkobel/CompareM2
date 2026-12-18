@@ -51,9 +51,9 @@ except ImportError:  # the suite also runs without Snakemake
 
 @pytest.fixture(autouse=True)
 def _as_on_linux(monkeypatch):
-    """`main()` refuses to deploy tools anywhere but Linux, and these tests run
-    on a laptop too. The refusal itself is tested with this lifted."""
-    monkeypatch.setattr(cli_mod, "unsupported_platform", lambda: None, raising=False)
+    """`main()` refuses Windows and warns on macOS and Linux on arm, and these
+    tests run on a laptop too. Both are tested with this lifted."""
+    monkeypatch.setattr(cli_mod, "host_platform", lambda: "Linux", raising=False)
 
 
 @pytest.fixture(autouse=True)
@@ -1269,13 +1269,8 @@ def test_every_flag_says_what_it_does(capsys):
     assert "letters, digits and _ . / - only" in databases
 
 
-@pytest.mark.parametrize("platform, name", [("darwin", "macOS"), ("win32", "Windows")])
-def test_no_tool_is_deployed_off_linux(monkeypatch, tmp_path, platform, name):
-    """On macOS `--demo` died 14 s into a conda solve, on an "unsatisfiable"
-    naming two tools the demo does not use. A dry run and a report only read,
-    so they go ahead."""
-    monkeypatch.undo()
-    monkeypatch.setattr(cli_mod.sys, "platform", platform)
+def _deploys_nothing(monkeypatch, tmp_path) -> list[list[str]]:
+    """`main()` as far as handing a command to Snakemake, recording it."""
     monkeypatch.delenv("INIT_CWD", raising=False)
     monkeypatch.setattr(cli_mod, "missing_conda", lambda: None)
     monkeypatch.setattr(cli_mod, "prepare", lambda *a, **k: tmp_path / "Snakefile")
@@ -1285,17 +1280,83 @@ def test_no_tool_is_deployed_off_linux(monkeypatch, tmp_path, platform, name):
     monkeypatch.setattr(cli_mod.subprocess, "run",
                         lambda cmd, *a, **k: ran.append(cmd) or
                         subprocess.CompletedProcess(cmd, 0))
+    monkeypatch.setattr(cli_mod, "render_report", lambda *a, **k: tmp_path / "r.html",
+                        raising=False)
     (tmp_path / "a.fna").write_text(">c\nACGT\n")
+    return ran
+
+
+def test_no_tool_is_deployed_on_windows(monkeypatch, tmp_path):
+    """Five tools have no Windows build at all. A dry run and a report only
+    read, so they go ahead."""
+    monkeypatch.setattr(cli_mod, "host_platform", lambda: "Windows")
+    ran = _deploys_nothing(monkeypatch, tmp_path)
     out = tmp_path / "out"
 
     for argv in (["--demo", "-o", str(out)], ["--setup"],
                  [str(tmp_path / "a.fna"), "-o", str(out)]):
-        with pytest.raises(SystemExit, match=f"does not run on {name} yet"):
+        with pytest.raises(SystemExit, match="does not run on Windows yet"):
             cli_mod.main(argv)
     assert ran == [] and not out.exists()
 
     cli_mod.main([str(tmp_path / "a.fna"), "-o", str(out), "--dry-run"])
     assert len(ran) == 1
+
+
+@pytest.mark.parametrize("platform, machine, name", [
+    ("darwin", "arm64", "macOS"), ("linux", "aarch64", "Linux on arm"),
+    ("linux", "x86_64", "Linux"), ("win32", "AMD64", "Windows")])
+def test_host_platform_names_the_machine(monkeypatch, platform, machine, name):
+    monkeypatch.undo()
+    monkeypatch.setattr(cli_mod.sys, "platform", platform)
+    monkeypatch.setattr(cli_mod.platform, "machine", lambda: machine)
+    assert cli_mod.host_platform() == name
+    assert (cli_mod.unsupported_platform() is None) == (name != "Windows")
+
+
+def test_macos_runs_and_says_what_will_fail(monkeypatch, tmp_path, capsys):
+    """The refusal blocked every tool for one that fails, so `--until seqkit`
+    was refused on macOS while the same run had passed there (2026-12-18).
+    Now the run goes ahead, and the warning names checkm2 and what reads it."""
+    monkeypatch.setattr(cli_mod, "host_platform", lambda: "macOS")
+    ran = _deploys_nothing(monkeypatch, tmp_path)
+    fna = str(tmp_path / "a.fna")
+
+    cli_mod.main([fna, "-o", str(tmp_path / "full")])
+    err = capsys.readouterr().err
+    assert len(ran) == 1
+    assert "not supported on macOS yet" in err
+    assert "checkm2 (its workers die" in err and "the mimag view" in err
+    assert "--keep-going" in err
+
+    cli_mod.main([fna, "-o", str(tmp_path / "seqkit"), "--until", "seqkit"])
+    err = capsys.readouterr().err
+    assert len(ran) == 2
+    assert "not supported on macOS yet" in err and "checkm2" not in err
+
+
+def test_arm_warning_follows_needs_and_keep_going(monkeypatch):
+    """bakta's failure takes everything that reads its annotation with it,
+    and the warning works that out from `needs` rather than listing it."""
+    monkeypatch.setattr(cli_mod, "host_platform", lambda: "Linux on arm")
+    warning = cli_mod.platform_warning(None, keep_going=False)
+    readers = [t.name for t in CATALOGUE if "bakta" in
+               {d.name for d in CATALOGUE.closure([t.name])} and t.name != "bakta"]
+    assert readers and all(name in warning for name in readers)
+    assert "the mimag view" in warning and "--keep-going" in warning
+    assert "--keep-going" not in cli_mod.platform_warning(None, keep_going=True)
+    assert "bakta" not in cli_mod.platform_warning(["skani"], keep_going=False)
+
+    monkeypatch.setattr(cli_mod, "host_platform", lambda: "Linux")
+    assert cli_mod.platform_warning(None, keep_going=False) is None
+
+
+def test_known_broken_names_catalogue_tools():
+    from comparem2.catalogue import KNOWN_BROKEN
+    for platform, broken in KNOWN_BROKEN.items():
+        assert platform in ("macOS", "Linux on arm"), platform
+        assert broken and all(name in CATALOGUE for name in broken), broken
+
 
 def test_missing_input_names_the_directory_it_looked_in(monkeypatch, tmp_path):
     """"no such file: 116_2.fna" is least helpful exactly when the file is

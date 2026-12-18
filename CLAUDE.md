@@ -64,8 +64,10 @@ half is on whoever writes the text.
 
 CompareM2 v3: a Snakemake-driven pipeline that runs 14 analysis tools over a set
 of microbial assemblies and produces one self-contained HTML report.
-**Linux-only** — `main()` refuses the analysis on macOS, leaving `--dry-run`
-and `--report-only`. `pixi.toml` locks `linux-64`, `linux-aarch64` and
+**Supported on x86-64 Linux only.** On macOS and Linux on arm `main()` runs,
+after a warning naming what is known to fail there (`KNOWN_BROKEN` in
+`catalogue.py`: checkm2 on macOS, bakta on Linux arm, and what reads them).
+Windows is refused, leaving `--dry-run` and `--report-only`. `pixi.toml` locks `linux-64`, `linux-aarch64` and
 `osx-arm64` all the same, so `pixi install` should work on an Apple-silicon
 Mac: solved, not yet installed there from the lock (STATUS.md).
 Arm is checked, not supported (see *Testing*). Unit tests are pure Python and
@@ -157,7 +159,7 @@ move.
 
 ### Testing
 
-`tests/unit/test_v3.py`, 435 tests, ~35 s. This is the primary instrument: the
+`tests/unit/test_v3.py`, 441 tests, ~35 s. This is the primary instrument: the
 codebase is a generator, and a wrong wildcard produces a Snakefile that parses
 cleanly and builds the wrong DAG, which an end-to-end run catches slowly if at
 all. CI (`.github/workflows/unit.yaml`) runs it on 3.11–3.13 without pixi.

@@ -4808,3 +4808,29 @@ all three runners. Run 50341837247 passed on all three (STATUS.md).
 - **No replacement tripwire.** The thing being watched for has happened, and
   a gPlace that later loses its arm builds shows up as a red `build` job.
 
+## 2026-12-18, later — macOS and Linux arm run with a warning, not a refusal
+
+**Reverses** *"macOS stays refused regardless, until this is settled"*
+(2026-11-10, CheckM2 on macOS), and the bullet above that kept the refusal
+for users. Decided by Carl. `main()` now refuses Windows only. On macOS and
+Linux on arm it prints a warning and goes ahead.
+
+Why: the refusal stopped every tool for one that fails. `--until seqkit` was
+refused on macOS, and so was `--until gtdbtk`, which CI had just run there.
+The one macOS run through the pipeline (STATUS.md, 2026-11-10) failed at
+checkm2 alone, and the remaining tools matched thylakoid.
+
+- **A warning only. Nothing is left out of the run.** Dropping the broken
+  tool on that platform was weighed, and it would make the tool set depend on
+  the platform, which the design has nowhere else. A tool that fails here
+  fails as on any machine, and `--keep-going` finishes the rest. The warning
+  says so, unless `--keep-going` was given.
+- **What fails is in `catalogue.KNOWN_BROKEN`**, beside the specs, because
+  `cli.py` should not know tool names. It lists checkm2 on macOS and bakta on
+  Linux arm. The warning names what reads their output from `needs`, so it
+  lists only what this run reaches: `--demo` names nothing.
+- **The checkm2 fix itself is still undecided**, as on 2026-11-10. This
+  changes what a macOS user is allowed to try, not what works there.
+- **CI.** `demo` runs on macOS now, and the `gtdbtk` job no longer patches
+  `main()` there. `arm_probe.sh` runs `main()` unpatched as well.
+

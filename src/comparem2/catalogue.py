@@ -762,4 +762,25 @@ CATALOGUE = Registry([
     carveme, biosynthesis,
 ], views=[mimag])
 
-__all__ = ["CATALOGUE", "Context", "Database", "Scope", "Tool", "View"]
+
+# What is known to fail on a platform CompareM2 runs on but does not support.
+# `main()` warns with this before a run there; it stops nothing. Each entry is
+# a failure measured through the pipeline (STATUS.md), and the warning works
+# out from `needs` what fails with it. A platform with no entry still gets the
+# warning that it is unsupported.
+KNOWN_BROKEN: dict[str, dict[str, str]] = {
+    "macOS": {
+        # STATUS.md, *macOS arm64, end to end*: the one failure of the run.
+        "checkm2": "its workers die under macOS's spawn start method, "
+                   "chklovski/CheckM2#97",
+    },
+    "Linux on arm": {
+        # STATUS.md, *linux-aarch64, end to end*: bakta 1.11.4, because 1.12
+        # needs a blast Bioconda has no arm build of, with a pyhmmer it
+        # predates.
+        "bakta": "Bioconda's arm build crashes on pyhmmer 0.12",
+    },
+}
+
+__all__ = ["CATALOGUE", "KNOWN_BROKEN", "Context", "Database", "Scope", "Tool",
+           "View"]

@@ -51,7 +51,8 @@ what the report gets wrong on that set and how it says so.
 
 ## Installing
 
-Linux on x86-64 only; arm is not supported yet. What you install is the
+Supported on Linux on x86-64. On arm, Linux or macOS, it runs with a warning
+naming the tools known to fail there. What you install is the
 pipeline, not the tools. Snakemake deploys those into six conda environments
 (1.4 GB) the first time a rule needs one, and fetches four databases (62.5 GB
 measured, of which GTDB-Tk alone is 60.8 GB) as the workflow reaches them. Both
@@ -83,9 +84,9 @@ if at all.
 ```bash
 # what CI installs; no pixi needed
 pip install pytest pytest-asyncio textual "snakemake>=9,<10"
-python -m pytest tests/unit -q              # 435 tests, ~35 s
+python -m pytest tests/unit -q              # 441 tests, ~35 s
 
-pixi install                                # linux; macOS arm64: tests and --report-only
+pixi install                                # linux; macOS arm64 too, unsupported
 pixi run test-fast                          # 4 genomes, no databases needed
 pixi run comparem2 --help
 ```
