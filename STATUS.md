@@ -6,7 +6,7 @@ need editing because a tool was verified again.
 
 Last updated **2026-11-09**. The tool numbers are from runs on thylakoid; the
 pre-tag checks for v3.1.0 are from the laptop and say so. The *mimag* section
-below was added 2026-12-14.
+below was added 2026-12-14 and extended 2026-12-18.
 
 ## The mimag view, executed 2026-12-14 on thylakoid
 
@@ -67,6 +67,35 @@ Also run:
 contamination, overflowed the text column on the 38-character GCF name. The
 seven-column table fits, and its reason column wraps in the worst case (all
 six conditions missed).
+
+**End to end, all fourteen tools and the view, 2026-12-18.** The same eight
+genomes and output directory, with no `--until`: **51 jobs, exit 0, 904 s**,
+building the three environments the first run had not needed. It ran as an
+account that cannot write the shared database directory, so it used a
+run-local `-d` holding links to the shared Bakta, CheckM2 and GTDB, and
+fetched AMRFinder's database into it. The shared `amrfinder/` holds only its
+`.updated` marker, so a run as `thylakoid` would also fetch it. Changing `-d`
+changes the command lines, so Bakta and CheckM2 ran again.
+
+- The mimag table is the report's first section, above seqkit, with the
+  same eight rows as `--until mimag` gave.
+- A dry run and a second real run both say "Nothing to be done".
+- `--report-only` writes only `report.html`. It differs from the run's own
+  report only in the provenance line.
+- Screenshots, light and dark, show the table fitting the text column.
+
+**Against the checked-in example report** (the GenomeDK run of 2026-10-09,
+rendered 2026-11-11), section by section. Ten tool sections are
+byte-identical HTML, trees included: seqkit, gtdbtk, bakta, amrfinder, mlst,
+mashtree, treecluster, skani, carveme and biosynthesis. checkm2 differs only in
+the two sentences this branch changed, and methods only by the Bowers entry.
+Panaroo differs, and snp-dists and FastTree with it, because the fresh
+`perl` environment solved to **panaroo 1.8.1** where that run had 1.8.0:
+
+- 3,749 clusters and 1,254 core here, against 3,764 and 1,252;
+- a filtered core alignment of 1,079,083 columns, against 1,077,439;
+- D39/R6 still 55 SNPs, and the other pairs 2–221 more;
+- the same tree topology, with branch lengths moving in the third digit.
 
 **Not done: the example report.** `docs/assets/example-report.html` predates
 views, so it has no MIMAG table. The run it was rendered from is on GenomeDK.
