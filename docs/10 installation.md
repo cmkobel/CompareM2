@@ -9,10 +9,16 @@ are needed. There is no flag for whether to do that. It always happens, into
 ## Requirements
 
   - **Linux, on x86-64.** Arm is not supported yet, on Linux or on macOS.
-    On Linux arm, `comparem2` starts, but GTDB-Tk cannot be installed there and
-    bakta installs a version that crashes. Both wait on Bioconda. On macOS you
-    can run the unit tests, `--dry-run` and `--report-only`, but not the
-    pipeline, and `comparem2` says so before it tries to install anything.
+    `comparem2` runs on both, and starts with a warning naming the tools known
+    to fail there and everything that reads their output, so add
+    `--keep-going` to finish the rest. On Linux arm that is bakta, which
+    installs a version that crashes until Bioconda builds a newer one, and
+    with it AMRFinder, panaroo, snp-dists, FastTree, CarveMe, the
+    biosynthesis panel and the MIMAG table. On macOS it is CheckM2, whose
+    workers die under macOS's way of starting processes (chklovski/CheckM2#97),
+    and with it the MIMAG table. GTDB-Tk runs on
+    both since 2.9.0, by ANI screen in our CI; a genome that needs placement
+    has not been run on arm. Windows is refused.
   - **[pixi](https://pixi.prefix.dev/latest/#installation)** or **conda**, to
     install the package. You do not need a conda of your own: `conda` is a
     dependency *of* the package, because Snakemake shells out to it to build

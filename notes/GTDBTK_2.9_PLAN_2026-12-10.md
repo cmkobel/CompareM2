@@ -40,7 +40,8 @@ Already known on 2.9.0:
   48406546808, and 48485013619 on 2026-12-10. That covers prodigal-free
   classification only. No placement.
 - **The environment solves and builds** on linux-64 (CI `build`), and solves
-  on linux-aarch64 and osx-arm64 (`gtdbtk-arm`, red as intended).
+  on linux-aarch64 and osx-arm64 (`gtdbtk-arm`, red as intended). *Done
+  2026-12-18, see the* Arm *bullet below.*
 
 ## The hazard this plan is mostly about
 
@@ -143,7 +144,8 @@ column. Cheap, and it covers the case most users hit.
 - **`GTDBTK_ENV` floor to `>=2.9`**, so that everyone gets the same placement
   method and the same memory behaviour. The floor rule in CLAUDE.md asks for
   the verified version, which this would make 2.9.0.
-- **Arm.** Delete `gtdbtk-arm` and the two `build` exclusions. Add the arm
+- **Arm.** *Done 2026-12-18, `gtdbtk` job green on all three runners
+  (STATUS.md).* Delete `gtdbtk-arm` and the two `build` exclusions. Add the arm
   runner to the `gtdbtk` job. macOS also needs #723, which 2.9.0 carries. A
   real arm placement (the Mac has 32 GiB, so it needs `--gplace_max_memory`)
   is its own step, after this plan.
@@ -153,7 +155,7 @@ column. Cheap, and it covers the case most users hit.
     from the release notes, not the paper, and has to say so.
   - The comments in `catalogue.py` that name pplacer (`GTDBTK_ENV`, `pre`).
   - The SLURM memory example in `docs/10 installation.md`.
-  - The `gtdbtk-arm` paragraph in CLAUDE.md.
+  - ~~The `gtdbtk-arm` paragraph in CLAUDE.md.~~ Done 2026-12-18.
   - `gtdb_mock.sh`, because the `split/` folder is unused from 2.9.0 on.
   - STATUS.md's verification table, and an entry in DECISIONS.md.
 

@@ -4787,3 +4787,50 @@ same topology. The other ten tool sections are byte-identical. `docs/07` was
 re-checked against the new run and says which run it describes; its "How it
 was produced" is no longer a SLURM run. The 2026-09-08 GTDB download timing
 stays, labelled as that run's.
+
+## 2026-12-18 — gtdbtk is built and run on arm in CI, macOS included
+
+`gtdbtk-arm` went red on 2026-12-07, as it was written to, when GTDB-Tk
+2.9.0 made `gtdbtk>=2.7` solvable on both arm platforms. It and the two
+`gtdbtk` exclusions in `build` are deleted, and the `gtdbtk` job runs on
+all three runners. Run 50341837247 passed on all three (STATUS.md).
+
+- **macOS joins the `gtdbtk` job now, not later.** The 2026-11-10 entry held
+  it back for Ecogenomics/GTDBTk#723, the hang at gene calling under
+  `spawn`. 2.9.0's release notes say it carries the fix, and the job passed
+  there. The trimmed package settles every genome by ANI screen, so gene
+  calling is still not reached in CI. #723 is fixed by the release notes,
+  not by this run.
+- **The run on macOS switches off the refusal, in that job only.** That is
+  the `arm_probe.sh` route, and it does not lift the refusal for users:
+  checkm2 still dies under `spawn` there (2026-11-10). The job says so.
+- **`md5sum` became a Python one-liner**, because macOS has no `md5sum`.
+- **No replacement tripwire.** The thing being watched for has happened, and
+  a gPlace that later loses its arm builds shows up as a red `build` job.
+
+## 2026-12-18, later — macOS and Linux arm run with a warning, not a refusal
+
+**Reverses** *"macOS stays refused regardless, until this is settled"*
+(2026-11-10, CheckM2 on macOS), and the bullet above that kept the refusal
+for users. Decided by Carl. `main()` now refuses Windows only. On macOS and
+Linux on arm it prints a warning and goes ahead.
+
+Why: the refusal stopped every tool for one that fails. `--until seqkit` was
+refused on macOS, and so was `--until gtdbtk`, which CI had just run there.
+The one macOS run through the pipeline (STATUS.md, 2026-11-10) failed at
+checkm2 alone, and the remaining tools matched thylakoid.
+
+- **A warning only. Nothing is left out of the run.** Dropping the broken
+  tool on that platform was weighed, and it would make the tool set depend on
+  the platform, which the design has nowhere else. A tool that fails here
+  fails as on any machine, and `--keep-going` finishes the rest. The warning
+  says so, unless `--keep-going` was given.
+- **What fails is in `catalogue.KNOWN_BROKEN`**, beside the specs, because
+  `cli.py` should not know tool names. It lists checkm2 on macOS and bakta on
+  Linux arm. The warning names what reads their output from `needs`, so it
+  lists only what this run reaches: `--demo` names nothing.
+- **The checkm2 fix itself is still undecided**, as on 2026-11-10. This
+  changes what a macOS user is allowed to try, not what works there.
+- **CI.** `demo` runs on macOS now, and the `gtdbtk` job no longer patches
+  `main()` there. `arm_probe.sh` runs `main()` unpatched as well.
+

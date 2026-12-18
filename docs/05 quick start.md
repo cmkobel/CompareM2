@@ -1,6 +1,7 @@
 # Quick start
 
-Linux on x86-64 only, for now: arm is not supported yet.
+Supported on Linux on x86-64. On arm, Linux or macOS, it runs with a warning
+naming the tools known to fail there.
 
 With [pixi](https://pixi.prefix.dev/latest/#installation):
 

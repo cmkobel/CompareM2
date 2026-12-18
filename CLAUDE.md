@@ -64,8 +64,10 @@ half is on whoever writes the text.
 
 CompareM2 v3: a Snakemake-driven pipeline that runs 14 analysis tools over a set
 of microbial assemblies and produces one self-contained HTML report.
-**Linux-only** — `main()` refuses the analysis on macOS, leaving `--dry-run`
-and `--report-only`. `pixi.toml` locks `linux-64`, `linux-aarch64` and
+**Supported on x86-64 Linux only.** On macOS and Linux on arm `main()` runs,
+after a warning naming what is known to fail there (`KNOWN_BROKEN` in
+`catalogue.py`: checkm2 on macOS, bakta on Linux arm, and what reads them).
+Windows is refused, leaving `--dry-run` and `--report-only`. `pixi.toml` locks `linux-64`, `linux-aarch64` and
 `osx-arm64` all the same, so `pixi install` should work on an Apple-silicon
 Mac: solved, not yet installed there from the lock (STATUS.md).
 Arm is checked, not supported (see *Testing*). Unit tests are pure Python and
@@ -157,7 +159,7 @@ move.
 
 ### Testing
 
-`tests/unit/test_v3.py`, 435 tests, ~35 s. This is the primary instrument: the
+`tests/unit/test_v3.py`, 441 tests, ~35 s. This is the primary instrument: the
 codebase is a generator, and a wrong wildcard produces a Snakefile that parses
 cleanly and builds the wrong DAG, which an end-to-end run catches slowly if at
 all. CI (`.github/workflows/unit.yaml`) runs it on 3.11–3.13 without pixi.
@@ -172,17 +174,16 @@ vector, which must give the numbers measured on thylakoid. Solving is not the
 test. On 2026-09-24 carveme solved, installed, and had no solver. The runner is
 `ubuntu-latest` on purpose: its move to 26.04 is what caught checkm2 failing
 on glibc 2.41+, on 2026-10-26. `build` also runs on `ubuntu-26.04-arm` and
-`macos-latest` (Apple silicon), and `demo` on the Linux arm runner — every
-environment but gtdbtk, which no gtdbtk >=2.7 solves on arm while it pins
-pplacer alpha19. That ends with the GTDB-Tk release that replaces pplacer
-with gPlace (Ecogenomics/GTDBTk#728), not with a pin change — #71426 was
-declined for it on 2026-11-11. The `gtdbtk-arm` job goes red when that
-changes, saying what to delete. Full arm support on Linux and macOS is the goal; arm is
-checked there, not yet supported. A new environment needs an entry in
+`macos-latest` (Apple silicon), and `demo` on the Linux arm runner. All six
+environments build on all three since GTDB-Tk 2.9.0 replaced pplacer, whose
+pinned alpha19 was linux-64 only, with gPlace; the tripwire job that waited
+for that, `gtdbtk-arm`, went red and was deleted on 2026-12-18. Full arm
+support on Linux and macOS is the goal; arm is checked there, not yet
+supported. A new environment needs an entry in
 `check.py`, and a unit test enforces that. The same workflow's `demo` job runs
 `comparem2 --demo` as a user would, then again, and `check.py demo` requires
 the planted duplicate pair to agree in all four tools and the second run to
-find nothing to do. Its `gtdbtk` job runs `--until gtdbtk` against a 40 MB
+find nothing to do. Its `gtdbtk` job runs, on all three runners, `--until gtdbtk` against a 40 MB
 trimmed GTDB that `tests/environments/gtdb_mock.sh` builds, published as the
 `ci-data` release asset; `check.py gtdbtk` requires the four test genomes to
 come out as the real 60.8 GB package classifies them. That covers the ANI

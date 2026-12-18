@@ -2817,7 +2817,8 @@ run on macOS from this lock.
 *Solve*, the six files `render_envs` writes, `pixi lock` per platform. **Five
 of six on linux-aarch64, and five of six on osx-arm64.** gtdbtk fails on both,
 on `pplacer 1.1.alpha19` (bioconda-recipes#71426, declined for the gPlace
-release; see *On GTDB-Tk 2.8.0* above). Versions that differ from
+release; see *On GTDB-Tk 2.8.0* above). *Since GTDB-Tk 2.9.0, six of six on
+both: see* GTDB-Tk 2.9.0 on Linux arm and macOS, in CI *below.* Versions that differ from
 linux-64: linux-aarch64 gets **bakta 1.11.4**, because bakta 1.12 needs
 `blast >=2.17` and bioconda's blast recipe has linux-aarch64 commented out
 (CircleCI timeouts, bioconda-recipes#58217). osx-arm64 gets bakta 1.12.2, and
@@ -2953,6 +2954,40 @@ database-free test:
 **CI is blind to it.** `check.py`'s CheckM2 check loads the three models on a
 zero vector and never reaches `predict`'s prodigal stage, which is why
 `macos-latest` passes.
+
+### GTDB-Tk 2.9.0 on Linux arm and macOS, in CI — 2026-12-18
+
+GTDB-Tk 2.9.0 replaced pplacer with gPlace, and `gtdbtk>=2.7` now solves on
+linux-aarch64 and osx-arm64. `gtdbtk-arm`, the job that failed once that
+solve succeeded, did so in the 2026-12-07 and 2026-12-14 weekly runs. Run
+50341837247 on the `gtdbtk-arm` branch, with that job deleted and the
+`gtdbtk` exclusions dropped from `build`:
+
+| job | ubuntu-latest | ubuntu-26.04-arm | macos-latest |
+| --- | --- | --- | --- |
+| `build (gtdbtk)` | pass | pass | pass |
+| `gtdbtk` (`--until gtdbtk`, trimmed R232) | pass | pass | pass |
+
+All three ran gtdbtk 2.9.0 with gtdb-gplace 0.1.2, and `check.py gtdbtk`
+gave each the same four answers: *s__Enterococcus_B faecium* by ANI screen
+at 99.18, 99.18, 99.13 and 99.03. On macOS the pipeline ran through `main()`
+with the platform refusal switched off, as `arm_probe.sh` does; that is what
+a user cannot do. Every macOS job waited for a runner and was cancelled in
+the first attempt; the second attempt ran all but `build (basic)`, which was
+cancelled again for the same reason and has built on macOS in earlier weeks.
+
+**What this covers is the ANI screen.** The trimmed package has no
+placement trees, so gPlace is installed and never run, on any platform. A
+placement on arm is the step after `notes/GTDBTK_2.9_PLAN_2026-12-10.md`.
+
+*Later the same day, with the macOS refusal replaced by a warning*
+(DECISIONS.md): run 50366532739. **`comparem2 --demo` as a user types it
+passed on macOS** for the first time in CI. It printed the warning, gave
+`check.py demo`'s four checks (pair identical in seqkit, 100.00% ANI in
+skani, joined at 0 in mashtree), and the second run found nothing to do. The
+macOS `gtdbtk` job, now unpatched, gave the same four classifications. Every
+other job passed except `build (basic, macos-latest)`, which never got a
+runner. The macOS `demo` built that environment and ran in it.
 
 ## Databases
 

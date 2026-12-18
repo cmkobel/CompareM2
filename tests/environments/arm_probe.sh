@@ -7,14 +7,15 @@
 #
 # Needs pixi on PATH, and about 10 GB in workdir and ~/.comparem2 together:
 # the five tool environments, and the bakta, CheckM2 and AMRFinder databases
-# (about 3.4 GB of downloads). GTDB-Tk is left out: no gtdbtk >=2.7 installs on
-# arm while it pins pplacer alpha19, which ends with the GTDB-Tk release that
-# replaces pplacer with gPlace (Ecogenomics/GTDBTk#728).
+# (about 3.4 GB of downloads). GTDB-Tk is left out. It installs on arm since
+# 2.9.0, and the weekly `gtdbtk` CI job runs its ANI screen there, but its
+# package is 60.8 GB and a genome that reaches placement needs a memory flag
+# the rule does not pass yet (notes/GTDBTK_2.9_PLAN_2026-12-10.md).
 #
 # It runs, in order: `--demo` twice and `check.py demo`, as the CI job does;
-# then the thirteen other tools over tests/E._faecium. On macOS, `comparem2`
-# refuses to start, so the probe calls `main()` with that check replaced. That
-# is the one difference from what a user runs, and the reason this is a probe.
+# then the thirteen other tools over tests/E._faecium. It runs what a user
+# runs: until 2026-12-18 `comparem2` refused macOS, and the probe called
+# `main()` with that check replaced.
 #
 # It never stops on a failed step, and runs the pipeline with --keep-going: a
 # probe that dies on the first failure tells you about one tool. Everything lands in workdir, logs included, and
@@ -52,11 +53,10 @@ sed -e "s/^platforms = .*/platforms = [\"$platform\"]/" \
     "$here/pixi.toml" > "$work/pixi/pixi.toml"
 pixi install --manifest-path "$work/pixi/pixi.toml" || exit 1
 
-# `main()` with the platform refusal switched off, and nothing else changed.
+# `comparem2` from this checkout, in the probe's own pixi environment.
 cm2() {
   (cd "$here" && PYTHONPATH="$here/src" pixi run --manifest-path "$work/pixi/pixi.toml" \
     python -c 'import sys, comparem2.cli as c
-c.unsupported_platform = lambda: None
 sys.exit(c.main(sys.argv[1:]))' "$@")
 }
 
