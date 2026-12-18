@@ -7,9 +7,10 @@
 #
 # Needs pixi on PATH, and about 10 GB in workdir and ~/.comparem2 together:
 # the five tool environments, and the bakta, CheckM2 and AMRFinder databases
-# (about 3.4 GB of downloads). GTDB-Tk is left out: no gtdbtk >=2.7 installs on
-# arm while it pins pplacer alpha19, which ends with the GTDB-Tk release that
-# replaces pplacer with gPlace (Ecogenomics/GTDBTk#728).
+# (about 3.4 GB of downloads). GTDB-Tk is left out. It installs on arm since
+# 2.9.0, and the weekly `gtdbtk` CI job runs its ANI screen there, but its
+# package is 60.8 GB and a genome that reaches placement needs a memory flag
+# the rule does not pass yet (notes/GTDBTK_2.9_PLAN_2026-12-10.md).
 #
 # It runs, in order: `--demo` twice and `check.py demo`, as the CI job does;
 # then the thirteen other tools over tests/E._faecium. On macOS, `comparem2`

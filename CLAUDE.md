@@ -172,17 +172,16 @@ vector, which must give the numbers measured on thylakoid. Solving is not the
 test. On 2026-09-24 carveme solved, installed, and had no solver. The runner is
 `ubuntu-latest` on purpose: its move to 26.04 is what caught checkm2 failing
 on glibc 2.41+, on 2026-10-26. `build` also runs on `ubuntu-26.04-arm` and
-`macos-latest` (Apple silicon), and `demo` on the Linux arm runner — every
-environment but gtdbtk, which no gtdbtk >=2.7 solves on arm while it pins
-pplacer alpha19. That ends with the GTDB-Tk release that replaces pplacer
-with gPlace (Ecogenomics/GTDBTk#728), not with a pin change — #71426 was
-declined for it on 2026-11-11. The `gtdbtk-arm` job goes red when that
-changes, saying what to delete. Full arm support on Linux and macOS is the goal; arm is
-checked there, not yet supported. A new environment needs an entry in
+`macos-latest` (Apple silicon), and `demo` on the Linux arm runner. All six
+environments build on all three since GTDB-Tk 2.9.0 replaced pplacer, whose
+pinned alpha19 was linux-64 only, with gPlace; the tripwire job that waited
+for that, `gtdbtk-arm`, went red and was deleted on 2026-12-18. Full arm
+support on Linux and macOS is the goal; arm is checked there, not yet
+supported. A new environment needs an entry in
 `check.py`, and a unit test enforces that. The same workflow's `demo` job runs
 `comparem2 --demo` as a user would, then again, and `check.py demo` requires
 the planted duplicate pair to agree in all four tools and the second run to
-find nothing to do. Its `gtdbtk` job runs `--until gtdbtk` against a 40 MB
+find nothing to do. Its `gtdbtk` job runs, on all three runners, `--until gtdbtk` against a 40 MB
 trimmed GTDB that `tests/environments/gtdb_mock.sh` builds, published as the
 `ci-data` release asset; `check.py gtdbtk` requires the four test genomes to
 come out as the real 60.8 GB package classifies them. That covers the ANI

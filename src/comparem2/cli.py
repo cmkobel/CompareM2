@@ -226,9 +226,10 @@ def run_settings(workdir: Path, databases: Path, conda_prefix: Path | None,
 def unsupported_platform() -> str | None:
     """The platform's name if the pipeline is refused on it, else None.
 
-    Not every tool installs off Linux: on macOS five of the six environments
-    do, but no gtdbtk >=2.7 does (2026-11-10), and on Windows five tools have
-    no build at all. On macOS, `--demo` used to get 14 s into a conda solve and
+    Not every tool runs off Linux: on macOS all six environments install since
+    GTDB-Tk 2.9.0 (2026-12), but checkm2 dies under `spawn` there (STATUS.md,
+    *macOS arm64, end to end*), and on Windows five tools have no build at
+    all. On macOS, `--demo` used to get 14 s into a conda solve and
     die on an "unsatisfiable" naming panaroo and prokka, which the demo does
     not even use (2026-10-12) — read as a broken package rather than as the
     wrong machine. Linux on arm is let through: which tools work there is a

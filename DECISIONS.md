@@ -4787,3 +4787,24 @@ same topology. The other ten tool sections are byte-identical. `docs/07` was
 re-checked against the new run and says which run it describes; its "How it
 was produced" is no longer a SLURM run. The 2026-09-08 GTDB download timing
 stays, labelled as that run's.
+
+## 2026-12-18 — gtdbtk is built and run on arm in CI, macOS included
+
+`gtdbtk-arm` went red on 2026-12-07, as it was written to, when GTDB-Tk
+2.9.0 made `gtdbtk>=2.7` solvable on both arm platforms. It and the two
+`gtdbtk` exclusions in `build` are deleted, and the `gtdbtk` job runs on
+all three runners. Run 50341837247 passed on all three (STATUS.md).
+
+- **macOS joins the `gtdbtk` job now, not later.** The 2026-11-10 entry held
+  it back for Ecogenomics/GTDBTk#723, the hang at gene calling under
+  `spawn`. 2.9.0's release notes say it carries the fix, and the job passed
+  there. The trimmed package settles every genome by ANI screen, so gene
+  calling is still not reached in CI. #723 is fixed by the release notes,
+  not by this run.
+- **The run on macOS switches off the refusal, in that job only.** That is
+  the `arm_probe.sh` route, and it does not lift the refusal for users:
+  checkm2 still dies under `spawn` there (2026-11-10). The job says so.
+- **`md5sum` became a Python one-liner**, because macOS has no `md5sum`.
+- **No replacement tripwire.** The thing being watched for has happened, and
+  a gPlace that later loses its arm builds shows up as a red `build` job.
+

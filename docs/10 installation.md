@@ -9,8 +9,10 @@ are needed. There is no flag for whether to do that. It always happens, into
 ## Requirements
 
   - **Linux, on x86-64.** Arm is not supported yet, on Linux or on macOS.
-    On Linux arm, `comparem2` starts, but GTDB-Tk cannot be installed there and
-    bakta installs a version that crashes. Both wait on Bioconda. On macOS you
+    On Linux arm, `comparem2` starts, but bakta installs a version that
+    crashes, which waits on Bioconda. GTDB-Tk installs there since 2.9.0 and
+    classifies by ANI screen in our CI; a genome that needs placement has not
+    been run on arm. On macOS you
     can run the unit tests, `--dry-run` and `--report-only`, but not the
     pipeline, and `comparem2` says so before it tries to install anything.
   - **[pixi](https://pixi.prefix.dev/latest/#installation)** or **conda**, to
