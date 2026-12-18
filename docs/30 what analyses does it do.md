@@ -47,6 +47,41 @@ Running everything downloads **62.5 GB** of databases, plus 2 of unknown size. `
 
 ---
 
+## Views
+
+A view is a table the report builds from tools that have already run. It has no step, environment or database of its own: naming it in `--until` runs exactly the tools it reads, and a report shows it, first, whenever those tools ran. `--report-only` adds it to a report from an earlier run. The example report opens with one.
+
+### mimag
+
+Whether each genome meets the MIMAG standard's quality tiers: the high-, medium- and low-quality drafts that genome reports and databases ask for. It combines CheckM2's completeness and contamination with the rRNA and tRNA genes Bakta found, and computes nothing that those two sections do not already show.
+
+**How it works.** MIMAG is the Genomic Standards Consortium's reporting standard for single amplified and metagenome-assembled genomes. A high-quality draft is >90% complete with <5% contamination, and encodes the 23S, 16S and 5S rRNA genes and tRNAs for at least 18 of the 20 amino acids. A medium-quality draft is ≥50% complete with <10% contamination, and a low-quality draft <50% complete with <10% contamination. Completeness and contamination are CheckM2's estimates; the rRNA and tRNA genes are read from Bakta's annotation.
+
+Reads `checkm2`, `bakta`
+
+```
+comparem2 *.fna --until mimag
+```
+
+**Reading the output**
+
+  - *MIMAG tier*: high, medium or low-quality draft: the highest tier whose every condition the genome meets. The completeness bound for high quality is strict, so a genome at exactly 90.00% is a medium-quality draft; the medium bound is inclusive, so 50.00% is medium too.
+  - *Short of high quality*: Every condition the genome misses for a high-quality draft, each with the bound it misses, including a completeness or contamination value from the checkm2 section. Empty for a high-quality draft.
+  - *23S, 16S, 5S*: yes: at least one full-length gene. partial: only partial ones, which do not count; Bakta 1.12 marks a call as partial when it covers 30–80% of its Rfam model or is cut off by a contig end, and drops one under 30%. absent: neither. One full-length copy is enough, because the standard asks whether the gene is present, not how many copies.
+  - *tRNA amino acids*: How many of the 20 standard amino acids have at least one tRNA gene. The initiator tRNA counts as methionine and the AUA-reading Ile2 tRNA as isoleucine. Selenocysteine, undetermined tRNAs and pseudo-tRNAs count for nothing. A high-quality draft needs 18.
+  - *No tier*: Contamination of 10% or more. Every tier in the standard requires less than 10%, so the genome is in none of them. That is this report's reading: the paper's "All other SAGs and MAGs" sentence could be taken to make it a low-quality draft.
+
+**What it cannot tell you**
+
+  - MIMAG is defined for single amplified genomes and MAGs, and the paper does not address isolates. For an isolate, read the tier as a check on the assembly rather than on the organism. That reading is this report's, not the paper's.
+  - The paper states the tRNA criterion twice. Table 1 says "at least 18 tRNAs"; the main text says "tRNAs for at least 18 of the 20 possible amino acids". This table applies the second, the more specific of the two. Nearly every genome passes the first.
+  - The paper says nothing about partial rRNA genes. This table counts only full-length ones, following the CheckM2 paper's paraphrase of the criterion as "full-length 16S RNA".
+  - A high-quality draft also has an assembly condition, "Multiple fragments where gaps span repetitive regions", which cannot be checked from an assembly alone. A high tier here certifies the other conditions and nothing about the assembly.
+  - rRNA operons are long near-identical repeats, which short-read assemblers routinely collapse or break, so an isolate can miss high quality over a 23S or 5S that is in the genome but not in the assembly. This is general methodological caution, not a finding of either paper.
+  - Completeness and contamination are predictions, with mean absolute errors of 2.1±2.9% and 1.2±1.3 on high-quality genomes in CheckM2's own benchmark, so genomes just either side of 90% or 5% are not meaningfully different. The standard defines completeness as a marker-gene ratio, which CheckM2 estimates by machine learning instead; the CheckM2 paper bins its own benchmark by these same bands.
+
+---
+
 ## seqkit
 
 Measures the physical shape of each assembly: how many pieces it is in, how long they are, and how much of each is G or C. It answers whether an assembly is one clean piece or a thousand fragments. It says nothing about whether that assembly is complete or correct.
@@ -89,10 +124,10 @@ checkm2 predict --threads 8 --database_path ~/.comparem2/databases/checkm2/check
 
 **Reading the output**
 
-  - *Completeness*: Green is ≥90%, amber 50–90%, red <50%, matching the MIMAG bands the paper uses. Mean absolute error was 2.1±2.9% on high-quality genomes and 3.1±3.3% on medium, low-quality and highly contaminated ones, so a 92% and a 94% genome are not meaningfully different.
+  - *Completeness*: Green is >90%, amber 50–90% (90.0% itself is amber), red <50%: the MIMAG bands the paper uses. Mean absolute error was 2.1±2.9% on high-quality genomes and 3.1±3.3% on medium, low-quality and highly contaminated ones, so a 92% and a 94% genome are not meaningfully different.
   - *Contamination*: The predicted percentage of material that does not belong, including a second copy of something already present. Green is <5%, amber 5–10%, red ≥10%; the paper treats >10% as its own category rather than a quality tier. Mean absolute error was 1.2±1.3 on high-quality genomes.
   - *The contamination bar*: Scaled ×5 by this report so that values of 1–2% stay visible. Compare the printed numbers, never the bar widths.
-  - *Green and green is not MIMAG high quality*: The paper is explicit that "CheckM2 does not detect nor rely on other MIMAG factors such as full-length 16S RNA or the presence of tRNAs". These colours cover only the completeness and contamination half of that standard.
+  - *Green and green is not MIMAG high quality*: The paper is explicit that "CheckM2 does not detect nor rely on other MIMAG factors such as full-length 16S RNA or the presence of tRNAs". These colours cover only the completeness and contamination half of that standard. When Bakta has run too, the mimag table at the top of the report applies the whole of it.
   - *Disagreement with a published CheckM1 number*: Expected, and usually CheckM2 is the one to trust. Across GTDB r202 the two agreed within 1% for 73% of completeness calls. The systematic exceptions are reduced genomes: on Patescibacteria, Dependentiae and Iainarchaeota CheckM2's error was 6.4±4.5 against CheckM1's 19.7±12.1, and on curated complete endosymbionts CheckM2 averaged 71% completeness where CheckM1 gave 39%.
 
 **What it cannot tell you**

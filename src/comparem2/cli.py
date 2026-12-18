@@ -25,7 +25,7 @@ from .catalogue import CATALOGUE
 from .report import render_report
 from .runner import queue_retries_flag
 from .snakefile import prepare, render_envs
-from .tools import Completion, completions, counted
+from .tools import Completion, UnknownName, completions, counted
 
 # Cores when the user names no number and no profile. Small on purpose: this is
 # a laptop-safe default, and the machines where a bigger one would help are the
@@ -720,7 +720,8 @@ def main(argv: list[str] | None = None) -> int:
                    help=f"cores for Snakemake (default: {DEFAULT_CORES}; under "
                         "a profile, left to the profile unless given)")
     p.add_argument("--until", nargs="*", default=None, metavar="TOOL",
-                   help="run only these tools and their dependencies")
+                   help="run only these tools and their dependencies; a view, "
+                        "such as mimag, runs the tools it reads")
     # `TOOL-FLAG`, not `TOOL--FLAG`: the flag keeps whatever dashes the tool
     # spells it with, so `skani-c=125` and `treecluster--threshold=0.1` are
     # both well-formed. Matches the error `parse_overrides` raises.
@@ -779,6 +780,15 @@ def main(argv: list[str] | None = None) -> int:
                         "report and the output directory; does not run when no "
                         "report was written (default: $COMPAREM2_ON_REPORT)")
     args = p.parse_args(argv)
+
+    # Before anything else reads it, because everything else does: `--setup`,
+    # the Snakefile, the database total, the report. A name that is neither a
+    # tool nor a view reached the user as a `KeyError` traceback until
+    # 2026-12-14, raised from inside `closure()` halfway through the run setup.
+    try:
+        CATALOGUE.expand(args.until)
+    except UnknownName as error:
+        raise SystemExit(f"--until: {error}") from None
 
     # Every path the user typed is relative to where they typed it, which under
     # `pixi run` is not the cwd — see invocation_dir().

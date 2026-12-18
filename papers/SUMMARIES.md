@@ -18,6 +18,10 @@ assemblies, so the command never had a sample to read (DECISIONS.md). Its 14
 verified numbers went with it, which is why the count above is 164 and not the
 178 originally checked.
 
+The *mimag* section at the end was added 2026-12-14 and checked the same way:
+5 of 5. It is not a tool but the standard the report's `mimag` view applies, so
+it sits after the catalogue rather than in its order.
+
 ---
 
 ## seqkit
@@ -136,7 +140,7 @@ classification step.
 ### Reading the output
 
 **Completeness (%).** The predicted fraction of the organism's genome present in this assembly. Green in the
-report is >=90%, amber 50-90%, red <50%, matching the MIMAG bands the paper uses (high
+report is >90%, amber 50-90% (90.0% itself is amber), red <50%, matching the MIMAG bands the paper uses (high
 quality >90% complete, medium 50-90%, low <50%). Treat it as an estimate with real error:
 benchmarking on simulated RefSeq r202 genomes gave a mean absolute error of 2.1+/-2.9% for
 high-quality genomes and 3.1+/-3.3% for medium/low-quality and highly contaminated ones. A
@@ -1592,3 +1596,84 @@ checking the model grows on a defined medium and curating it if it does not.
 
 - Whether annotating with bakta versus prokka changes the resulting model. Not addressed by
   either paper.
+
+---
+
+## mimag
+*Bowers RM, Kyrpides NC, Stepanauskas R, et al. 2017, Nature Biotechnology 35:725-731, doi:10.1038/nbt.3893. Read 2026-12-14 from the published PDF; the two 2018 corrections (doi:10.1038/nbt0218-196a, doi:10.1038/nbt0718-660a) change an author's name, an affiliation and an acknowledgement, and nothing below.*
+
+Not a tool. MIMAG is the Genomic Standards Consortium's reporting standard for single
+amplified genomes and metagenome-assembled genomes, and the report's `mimag` view applies its
+quality tiers to what CheckM2 and Bakta have already produced. It answers "would this genome
+count as a high-, medium- or low-quality draft under the standard people cite?"
+
+**How it works.** Three tiers, each a conjunction of thresholds. High-quality needs more than
+90% completeness, less than 5% contamination, the 23S, 16S and 5S rRNA genes, and a tRNA
+criterion. Medium-quality needs at least 50% completeness and less than 10% contamination.
+Low-quality is under 50% with under 10% contamination. A *finished* category above them asks
+for a single gapless sequence per replicon at Q50 or better, which nothing in this pipeline
+measures. Completion and contamination are defined in the paper as single-copy marker-gene
+ratios (Table 1, footnotes b and c); CheckM2 estimates both with machine-learning models
+instead, and its own paper bins its benchmark by these same bands (see *checkm2* above).
+
+### Reading the output
+
+**Tier.** The highest tier whose every condition the genome meets. The completeness bound for
+high is strict (">90%"), so a genome at exactly 90.0% is medium; the medium bound is inclusive
+("≥50%"). Contamination bounds are strict at both levels ("<5%", "<10%").
+
+**rRNA genes.** High-quality requires all three of 23S, 16S and 5S. The paper says nothing
+about partial genes; the report counts only full-length calls (see *Not established*).
+
+**tRNAs.** The paper states the criterion twice, differently. Table 1 says "at least 18
+tRNAs"; the main text says "tRNAs for at least 18 of the 20 possible amino acids", with a
+reason. The report uses the second, which is the more specific and the only one a nearly
+complete genome can fail.
+
+### Caveats
+
+- The tiers are defined for SAGs and MAGs: every row of Table 1 is labelled "(SAG/MAG)", and
+  the paper does not address isolate genomes. For an isolate the tier reads as an assembly
+  check — that reading is ours, not the paper's.
+
+- High-quality's assembly criterion, "Multiple fragments where gaps span repetitive regions",
+  is not computable from an assembly alone, so a high tier here certifies the
+  completeness, contamination, rRNA and tRNA conditions and nothing about the assembly.
+
+- No tier covers a genome with 10% or more contamination. Medium and low both require
+  "<10%", although "All other SAGs and MAGs ... should be reported as 'low-quality drafts'"
+  can be read as a catch-all. The report gives such a genome no tier, following Table 1's
+  bounds and the CheckM2 paper's separate high-contamination group.
+
+### Quantitative record (5 verified)
+
+Checked 2026-12-14 by substring match against `pdftotext` output of the published PDF, after
+joining lines. Two exceptions, both mechanical: the `≥` glyph is an embedded Symbol character
+that extracts as `q`, so `≥50%` was read off the rendered page (p. 727, Table 1, and p. 728);
+and the low-quality sentence is split by a page footer, so its two halves were matched
+separately.
+
+| Value | Claim | Verbatim quote |
+|---|---|---|
+| `>90%`, `<5%` | High-quality completeness and contamination | “‘High-quality draft’ will indicate that a SAG or MAG is >90% complete with less than 5% contamination” |
+| `23S, 16S, and 5S`; `at least 18 tRNAs` | High-quality rRNA and tRNA criterion, as Table 1 states it | “Presence of the 23S, 16S, and 5S rRNA genes and at least 18 tRNAs.” |
+| `18 of the 20` | The tRNA criterion as the main text states it, and why | “tRNAs for at least 18 of the 20 possible amino acids, as even the reduced genomes of bacterial symbionts typically harbor the full complement of tRNAs” |
+| `≥50%`, `<10%` | Medium-quality completeness and contamination | “SAGs and MAGs are those genomes with completeness estimates of ≥50% and less than 10% contamination” |
+| `<50%`, `<10%` | Low-quality, and the sentence that can be read as a catch-all | “All other SAGs and MAGs (<50% complete” … “with <10% contamination) should be reported as ‘low-quality drafts’” |
+
+### Not established from the paper (5)
+
+- Whether a partial rRNA gene counts. The criterion is the "presence" of the genes; nothing
+  says full-length. The report requires full-length calls, following the CheckM2 paper's
+  paraphrase "full-length 16S RNA", and Bakta writes a call covering 30-80% of its model as
+  `pseudo=True` (`HIT_COVERAGE` 0.3 and `HIT_COVERAGE_TRUNCATED` 0.8 in
+  `bakta/features/r_rna.py`, read in the installed 1.12.1).
+
+- Which of the two tRNA phrasings governs. The paper does not reconcile them.
+
+- What tier, if any, a genome with 10% or more contamination gets.
+
+- What "multiple fragments" and "many fragments" mean in numbers. Neither is defined.
+
+- How the thresholds apply to estimates from a tool that is not a marker-gene counter, such
+  as CheckM2. The paper defines the quantities, not the estimator.

@@ -17,11 +17,15 @@ Third, **genomes are listed in one order everywhere** — the order they were
 given on the command line. Tools emit their rows in whatever order suits them;
 echoing that back means no two sections can be read across.
 
-Fourth, **every view has a form that survives 100 genomes**. A numeric matrix
-is unreadable past about a dozen columns and a per-gene column is unrenderable
-past a few thousand, so the matrix renderers switch to a heatmap and the
-pangenome figure bins to sub-pixel columns. Nothing here may scale as O(genomes
-x genes) in elements emitted.
+Fourth, **every figure and table has a form that survives 100 genomes**. A
+numeric matrix is unreadable past about a dozen columns and a per-gene column
+is unrenderable past a few thousand, so the matrix renderers switch to a
+heatmap and the pangenome figure bins to sub-pixel columns. Nothing here may
+scale as O(genomes x genes) in elements emitted.
+
+Views (`tools.View`) come first. A view is a section read across other tools'
+outputs rather than a tool's own, and it renders whenever every tool it reads
+has produced something.
 
 Output is one self-contained HTML file with no external assets, so it survives
 being emailed, copied off a cluster, or opened offline.
@@ -47,7 +51,12 @@ from . import __version__
 from .biosynthesis import (ABSENT, COMPLETE, DE_NOVO, LB, NO_ROUTE, PANEL,
                            REFERENCE_MEDIA, UNIVERSE_CEILING, UPSTREAM)
 from .guidance import GUIDANCE, citations
-from .tools import Completion, Context, Registry, Scope, Tool, completions
+from .mimag import (HIGH_COMPLETENESS, HIGH_CONTAMINATION, MEDIUM_COMPLETENESS,
+                    RNAs, RRNA, TIER_CONTAMINATION, TRNA_AMINO_ACIDS, Tier,
+                    classify, completeness_band, contamination_band,
+                    standard_amino_acid)
+from .tools import (Completion, Context, Registry, Scope, Tool, View,
+                    completions, counted)
 
 # The content column, in CSS pixels: 62rem of body minus 1.5rem of padding on
 # each side. Figures are drawn in these units and scaled with `max-width`, so
@@ -1282,6 +1291,124 @@ def _bar(value: float, colour: str, width: int = 90) -> str:
     )
 
 
+# What each band looks like, wherever a band is drawn. Medium and low are the
+# CheckM2 section's amber and red; `NONE` is contamination at 10% or more,
+# which that section has always drawn red.
+_TIER_COLOUR = {Tier.HIGH: "#2f855a", Tier.MEDIUM: "#b7791f",
+                Tier.LOW: "#9b2c2c", Tier.NONE: "#9b2c2c"}
+
+
+# --- readers shared by a tool's section and the views that use it -------
+# A view reads the same files as the sections above it. Parsing them twice,
+# once per renderer, is how the two would come to disagree about one genome.
+
+
+def _checkm2_quality(rows: list[list[str]], samples: tuple[str, ...]
+                     ) -> dict[str, tuple[float, float]] | None:
+    """Each genome's (completeness, contamination) from CheckM2's table.
+
+    None when the table lacks its three columns by name. A row whose numbers do
+    not parse is left out, so it reads as a genome CheckM2 produced nothing for.
+    It used to be drawn as 0.0%, which a tier would have read as a low-quality
+    draft.
+    """
+    header = rows[0] if rows else []
+    try:
+        i_name = header.index("Name")
+        i_comp = header.index("Completeness")
+        i_cont = header.index("Contamination")
+    except ValueError:
+        return None
+    found: dict[str, tuple[float, float]] = {}
+    for rec in rows[1:]:
+        if len(rec) <= max(i_name, i_comp, i_cont):
+            continue
+        comp, cont = _number(rec[i_comp]), _number(rec[i_cont])
+        # `float()` takes "nan", and a NaN fails every comparison, so it would
+        # band as low rather than as missing.
+        if comp is None or cont is None or not math.isfinite(comp + cont):
+            continue
+        found[_sample_of(rec[i_name], samples)] = (comp, cont)
+    return found
+
+
+def _read_checkm2(ctx: Context) -> dict[str, tuple[float, float]] | None:
+    """`_checkm2_quality` over this run's report, or {} when there is none."""
+    path = ctx.workdir / "checkm2" / "quality_report.tsv"
+    rows = _read_tsv(path) if path.exists() else []
+    return _checkm2_quality(rows, ctx.samples) if len(rows) > 1 else {}
+
+
+# Bakta's `gene=` for the three rRNA models it searches, Rfam RF02541, RF00177
+# and RF00001. Keyed on the gene symbol rather than the product, so a reworded
+# product cannot hide a subunit.
+_BAKTA_RRNA = {"rrl": "23S", "rrs": "16S", "rrf": "5S"}
+
+
+class _Annotation(NamedTuple):
+    counts: dict[str, int]  # GFF3 feature type -> how many
+    rnas: RNAs
+
+
+def _gff_attributes(column: str) -> dict[str, str]:
+    """A GFF3 attribute column as a dict.
+
+    Values stay percent-encoded: Bakta writes a comma in a product as `%2C`,
+    and none of the attributes read here ever needs decoding.
+    """
+    out: dict[str, str] = {}
+    for pair in column.rstrip("\n").split(";"):
+        key, sep, value = pair.partition("=")
+        if sep:
+            out[key] = value
+    return out
+
+
+def _read_bakta(gff: Path) -> _Annotation:
+    """One pass over Bakta's GFF3: feature counts, and the RNA genes.
+
+    The markers, as Bakta 1.12.1 and 1.12.2 write them on thylakoid:
+
+    - A partial rRNA carries `pseudo=True`. That is a call covering 30-80% of
+      its Rfam model, or one cmscan reports as cut short; Bakta drops a call
+      under 30% (`HIT_COVERAGE` and `HIT_COVERAGE_TRUNCATED` in its
+      `features/r_rna.py`).
+    - A pseudo-tRNA carries `pseudogene=unknown` and keeps its `amino_acid=`,
+      so it has to be excluded by the marker, not by a missing amino acid.
+    - An undetermined tRNA is `tRNA-Xxx`, with no `amino_acid=` at all.
+    """
+    counts: dict[str, int] = {}
+    full: set[str] = set()
+    partial: set[str] = set()
+    acids: set[str] = set()
+    with gff.open() as fh:
+        for line in fh:
+            # The sequences follow, and GFF3 allows no feature after them.
+            if line.startswith("##FASTA"):
+                break
+            if line.startswith("#"):
+                continue
+            fields = line.split("\t")
+            if len(fields) < 3:
+                continue
+            kind = fields[2]
+            counts[kind] = counts.get(kind, 0) + 1
+            if kind not in ("rRNA", "tRNA") or len(fields) < 9:
+                continue
+            attrs = _gff_attributes(fields[8])
+            if kind == "rRNA":
+                subunit = _BAKTA_RRNA.get(attrs.get("gene", ""))
+                if subunit:
+                    (partial if "pseudo" in attrs else full).add(subunit)
+            elif "pseudogene" not in attrs and "pseudo" not in attrs:
+                acid = standard_amino_acid(attrs.get("amino_acid", ""))
+                if acid:
+                    acids.add(acid)
+    return _Annotation(counts, RNAs(rrna=frozenset(full),
+                                    partial_rrna=frozenset(partial - full),
+                                    amino_acids=frozenset(acids)))
+
+
 def _section_checkm2(tool: Tool, ctx: Context, workdir: Path) -> str:
     """Completeness and contamination — the 'is this genome usable' answer."""
     path = ctx.out("checkm2", "quality_report.tsv")
@@ -1290,24 +1417,17 @@ def _section_checkm2(tool: Tool, ctx: Context, workdir: Path) -> str:
     rows = _read_tsv(path)
     if len(rows) < 2:
         return '<p class="missing">No genomes assessed.</p>'
-    header = rows[0]
-    try:
-        i_name = header.index("Name")
-        i_comp = header.index("Completeness")
-        i_cont = header.index("Contamination")
-    except ValueError:
+    quality = _checkm2_quality(rows, ctx.samples)
+    if quality is None:
         return _table(rows)
 
     found: dict[str, list[str]] = {}
-    for rec in rows[1:]:
-        if len(rec) <= max(i_name, i_comp, i_cont):
-            continue
-        comp = float(rec[i_comp]) if _numeric(rec[i_comp]) else 0.0
-        cont = float(rec[i_cont]) if _numeric(rec[i_cont]) else 0.0
-        # MIMAG-style reading: high quality is >90% complete, <5% contaminated.
-        comp_colour = "#2f855a" if comp >= 90 else ("#b7791f" if comp >= 50 else "#9b2c2c")
-        cont_colour = "#2f855a" if cont < 5 else ("#b7791f" if cont < 10 else "#9b2c2c")
-        name = _sample_of(rec[i_name], ctx.samples)
+    for name, (comp, cont) in quality.items():
+        # The MIMAG bands, from the one module that defines them: green at
+        # >90%, so a genome at exactly 90.0% is amber. This read `>= 90` until
+        # 2026-12-14, against the ">90%" printed above the table.
+        comp_colour = _TIER_COLOUR[completeness_band(comp)]
+        cont_colour = _TIER_COLOUR[contamination_band(cont)]
         found[name] = [
             name,
             f"{_bar(comp, comp_colour)}{comp:.1f}%",
@@ -1319,7 +1439,8 @@ def _section_checkm2(tool: Tool, ctx: Context, workdir: Path) -> str:
         [[html.escape(name), *cells] for name, *cells in rows_out],
         header=["Genome", "Completeness", "Contamination"], numeric_columns={1, 2})
     return ('<p class="summary">Green is high quality by MIMAG conventions: '
-            "&gt;90% complete, &lt;5% contaminated. Contamination bars are "
+            f"&gt;{HIGH_COMPLETENESS:g}% complete, &lt;{HIGH_CONTAMINATION:g}% "
+            "contaminated. Contamination bars are "
             'scaled &times;5 so small values stay visible.</p>'
             + body + _absent_note(absent, len(ctx.samples)))
 
@@ -1507,14 +1628,7 @@ def _section_bakta(tool: Tool, ctx: Context, workdir: Path) -> str:
         gff = ctx.sample_out(sample, "bakta", f"{sample}.gff3")
         if not gff.exists():
             continue
-        counts: dict[str, int] = {}
-        with gff.open() as fh:
-            for line in fh:
-                if line.startswith("#"):
-                    continue
-                fields = line.split("\t")
-                if len(fields) > 2:
-                    counts[fields[2]] = counts.get(fields[2], 0) + 1
+        counts = _read_bakta(gff).counts
         found[sample] = [
             sample,
             f"{counts.get('CDS', 0):,}",
@@ -1527,6 +1641,99 @@ def _section_bakta(tool: Tool, ctx: Context, workdir: Path) -> str:
     rows, absent = _in_sample_order(found, ctx.samples, 5)
     return (_table(rows, header=["Genome", "CDS", "tRNA", "rRNA", "Other features"])
             + _absent_note(absent, len(ctx.samples)))
+
+
+def _swatch(colour: str) -> str:
+    """A small square of a band's colour, beside text that keeps the page's.
+
+    The bands' colours are drawn as fills everywhere else, never as text: as
+    text, the red and amber fall below a readable contrast on the dark scheme.
+    """
+    return (f'<span style="display:inline-block;width:.65em;height:.65em;'
+            f'border-radius:2px;background:{colour};margin-right:.4em;'
+            f'vertical-align:baseline"></span>')
+
+
+# Short, because the summary above the table spells the tiers out and the
+# column has to leave room for the rRNA and tRNA columns beside it.
+_TIER_LABEL = {Tier.HIGH: "high", Tier.MEDIUM: "medium", Tier.LOW: "low",
+               Tier.NONE: "no tier"}
+
+
+def _rrna_state(subunit: str, rnas: RNAs) -> str:
+    if subunit in rnas.rrna:
+        return "yes"
+    # Not "—": in every table here that means the tool produced nothing.
+    return "partial" if subunit in rnas.partial_rrna else "absent"
+
+
+def _tier_tally(tiers: list[Tier]) -> str:
+    """`3 high-quality drafts, 1 medium-quality draft, 1 with no tier`."""
+    parts = [counted(tiers.count(t), t.value, t.value + "s")
+             for t in (Tier.HIGH, Tier.MEDIUM, Tier.LOW) if t in tiers]
+    if Tier.NONE in tiers:
+        parts.append(f"{tiers.count(Tier.NONE)} with no tier")
+    return ", ".join(parts)
+
+
+def _section_mimag(view: View, ctx: Context, workdir: Path) -> str:
+    """The MIMAG tier of every genome that has both of its inputs.
+
+    Read through the same two readers as the checkm2 and bakta sections, so
+    this table cannot disagree with them about a genome's numbers, and judged
+    by `mimag.classify`, which uses the bounds the checkm2 colours use.
+    """
+    quality = _read_checkm2(ctx)
+    if quality is None:
+        return ('<p class="missing">CheckM2\'s table has no Completeness and '
+                "Contamination columns to read, so no tier can be given.</p>")
+
+    found: dict[str, list[str]] = {}
+    tiers: list[Tier] = []
+    for sample in ctx.samples:
+        gff = ctx.sample_out(sample, "bakta", f"{sample}.gff3")
+        if sample not in quality or not gff.exists():
+            continue
+        comp, cont = quality[sample]
+        rnas = _read_bakta(gff).rnas
+        verdict = classify(comp, cont, rnas)
+        tiers.append(verdict.tier)
+        reasons = "; ".join(verdict.short_of_high)
+        found[sample] = [
+            sample,
+            _swatch(_TIER_COLOUR[verdict.tier]) + _TIER_LABEL[verdict.tier],
+            *[_rrna_state(subunit, rnas) for subunit in RRNA],
+            f"{len(rnas.amino_acids)} of 20",
+            # Prose, so it wraps where the cells beside it do not.
+            f'<span class="wrapcell">{html.escape(reasons)}</span>' if reasons else "",
+        ]
+    if not found:
+        return ('<p class="missing">No genome has both a CheckM2 estimate and a '
+                "Bakta annotation yet.</p>")
+
+    # No completeness or contamination column: both are the checkm2 section's,
+    # read by the same reader, and a value that costs a genome its tier is
+    # quoted in the last column with the bound it misses. With them, nine
+    # columns ran past the 944px text column on a RefSeq-length genome name and
+    # hid the rRNA columns behind a scrollbar (thylakoid, 2026-12-14).
+    rows, absent = _in_sample_order(found, ctx.samples, 7)
+    body = _raw_table(
+        [[html.escape(name), *cells] for name, *cells in rows],
+        header=["Genome", "MIMAG tier", *RRNA, "tRNA amino acids",
+                "Short of high quality"],
+        numeric_columns={5})
+    note = ""
+    if absent:
+        note = (f'<p class="note">{absent} of '
+                f"{counted(len(ctx.samples), 'genome', 'genomes')} lack a CheckM2 "
+                "estimate or a Bakta annotation; those rows are marked —.</p>")
+    return (f'<p class="summary">{_tier_tally(tiers)}. A high-quality draft is '
+            f"&gt;{HIGH_COMPLETENESS:g}% complete and &lt;{HIGH_CONTAMINATION:g}% "
+            "contaminated, with full-length 23S, 16S and 5S rRNA genes and tRNAs "
+            f"for at least {TRNA_AMINO_ACIDS} of the 20 amino acids. Medium is "
+            f"&ge;{MEDIUM_COMPLETENESS:g}% complete and low below that, both "
+            f"&lt;{TIER_CONTAMINATION:g}% contaminated. The standard's assembly "
+            "condition is not assessed.</p>" + body + note)
 
 
 def _section_amrfinder(tool: Tool, ctx: Context, workdir: Path) -> str:
@@ -2513,6 +2720,7 @@ def _section_biosynthesis(tool: Tool, ctx: Context, workdir: Path) -> str:
 
 
 SECTIONS = {
+    "mimag": _section_mimag,  # a view: rendered first, and it has no fallback
     "carveme": _section_carveme,
     "biosynthesis": _section_biosynthesis,
     "seqkit": _section_seqkit,
@@ -2530,15 +2738,15 @@ SECTIONS = {
 }
 
 
-def _about(tool: Tool) -> str:
-    """The explanatory block for one tool, or nothing if it has no guidance.
+def _about(name: str) -> str:
+    """The explanatory block for one tool or view, or nothing without guidance.
 
     Every string here is tool-independent prose from `guidance.py`, but it is
     escaped anyway: the alternative is a module where some fields may contain
     markup and some may not, which is the kind of distinction that stops being
     true the first time someone adds an entry.
     """
-    entry = GUIDANCE.get(tool.name)
+    entry = GUIDANCE.get(name)
     if entry is None:
         return ""
 
@@ -2633,6 +2841,28 @@ def render_report(registry: Registry, selected: list[str] | None, workdir: Path,
     shown = 0
     ran: list[str] = []
 
+    def section(name: str, summary: str, body: str) -> None:
+        anchor = html.escape(name)
+        toc.append(f'<a href="#{anchor}">{anchor}</a>')
+        sections.extend([
+            f'<h2 id="{anchor}">{anchor}</h2>',
+            f'<p class="summary">{html.escape(summary)}</p>',
+            _about(name),
+            body,
+        ])
+
+    # Views first: each reads across the sections below it, and the one there
+    # is, MIMAG's tiers, decides how to read the rest. Rendered on the same
+    # threshold as a tool's section, `started`, for every tool it reads, so a
+    # partial run shows the genomes that have both. A view has no fallback
+    # table, so it must have a renderer; a test holds every view to that.
+    for view in registry.views_for(selected):
+        if not all(found[need].started for need in view.needs):
+            continue
+        ran.append(view.name)
+        set_ctx = Context(workdir, databases, 1, samples, sample=None)
+        section(view.name, view.summary, SECTIONS[view.name](view, set_ctx, workdir))
+
     for tool in registry.closure(selected):
         ctx = Context(workdir, databases, tool.threads, samples,
                       sample=samples[0] if tool.scope is Scope.GENOME else None)
@@ -2646,14 +2876,7 @@ def render_report(registry: Registry, selected: list[str] | None, workdir: Path,
         renderer = SECTIONS.get(tool.name)
         body = (renderer(tool, ctx, workdir) if renderer
                 else _fallback(tool, ctx, workdir, len(samples)))
-        name = html.escape(tool.name)
-        toc.append(f'<a href="#{name}">{name}</a>')
-        sections += [
-            f'<h2 id="{name}">{name}</h2>',
-            f'<p class="summary">{html.escape(tool.summary)}</p>',
-            _about(tool),
-            body,
-        ]
+        section(tool.name, tool.summary, body)
 
     if not shown:
         sections.append('<p class="missing">No results yet.</p>')

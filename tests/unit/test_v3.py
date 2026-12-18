@@ -93,6 +93,9 @@ def test_catalogue_is_the_agreed_set():
     # a phenotype off it. The only tool here whose program is ours.
     assert "biosynthesis" in CATALOGUE
     assert CATALOGUE["biosynthesis"].needs == ("carveme",)
+    # One view, added 2026-12-14. Not a tool, so not among the fourteen.
+    assert [(v.name, v.needs) for v in CATALOGUE.views] == [("mimag", ("checkm2", "bakta"))]
+    assert "mimag" not in CATALOGUE
     # Removed 2026-09-02: a read-based metagenome profiler cannot take
     # assemblies, so its command could never have produced output.
     assert "sylph" not in CATALOGUE
@@ -141,6 +144,352 @@ def test_closure_pulls_dependencies():
 def test_closure_rejects_unknown_tool():
     with pytest.raises(KeyError):
         CATALOGUE.closure(["not-a-tool"])
+
+
+# --- views: a name that selects tools and adds a section, but no rule -----
+
+def _viewed_registry(needs=("checkm2", "bakta")):
+    """Four real tools and one view over two of them."""
+    from comparem2.tools import View
+    tools = [CATALOGUE[n] for n in ("seqkit", "checkm2", "bakta", "panaroo")]
+    return Registry(tools, views=[View("both", "Reads two tools.", needs)])
+
+
+def test_a_view_stands_for_the_tools_it_reads():
+    reg = _viewed_registry(needs=("panaroo", "checkm2"))
+    # Expanded in the order named, repeats dropped.
+    assert reg.expand(["both"]) == ["panaroo", "checkm2"]
+    assert reg.expand(["checkm2", "both", "seqkit"]) == ["checkm2", "panaroo", "seqkit"]
+    assert reg.expand(None) is None
+    # And closed over dependencies like any selection: panaroo needs bakta.
+    assert [t.name for t in reg.closure(["both"])] == ["checkm2", "bakta", "panaroo"]
+
+
+def test_a_registry_iterates_tools_only():
+    """Rules, environments, the docs and the TUI's rows are all built by
+    iterating the registry, and a view has none of them."""
+    reg = _viewed_registry()
+    assert len(reg) == 4
+    assert [t.name for t in reg] == ["seqkit", "checkm2", "bakta", "panaroo"]
+    assert "both" not in reg
+    assert [v.name for v in reg.views] == ["both"]
+
+
+def test_a_view_is_checked_when_the_registry_is_built():
+    from comparem2.tools import View
+    tools = [CATALOGUE["seqkit"], CATALOGUE["checkm2"]]
+    with pytest.raises(ValueError, match="duplicate"):
+        Registry(tools, views=[View("seqkit", "Shadows a tool.", ("checkm2",))])
+    with pytest.raises(ValueError, match="not a tool"):
+        Registry(tools, views=[View("v", "Needs a typo.", ("chekm2",))])
+    # A view over a view: one level only, so selecting one stays a sentence.
+    with pytest.raises(ValueError, match="not a tool"):
+        Registry(tools, views=[View("v", "First.", ("seqkit",)),
+                               View("w", "Over a view.", ("v",))])
+    with pytest.raises(ValueError, match="duplicate"):
+        Registry(tools, views=[View("v", "One.", ("seqkit",)),
+                               View("v", "Two.", ("checkm2",))])
+    with pytest.raises(ValueError):
+        View("v", "Reads nothing.", ())
+    with pytest.raises(ValueError):
+        View("v", "", ("seqkit",))
+    # A tool added after a view may not take its name either.
+    reg = Registry(tools, views=[View("v", "One.", ("seqkit",))])
+    with pytest.raises(ValueError, match="duplicate"):
+        reg.add(replace(CATALOGUE["bakta"], name="v"))
+
+
+def test_views_for_is_every_view_whose_tools_are_all_selected():
+    reg = _viewed_registry()
+    assert [v.name for v in reg.views_for(None)] == ["both"]
+    assert [v.name for v in reg.views_for(["both"])] == ["both"]
+    assert [v.name for v in reg.views_for(["checkm2", "bakta"])] == ["both"]
+    # panaroo pulls bakta in, so with checkm2 the view's tools are all there.
+    assert [v.name for v in reg.views_for(["checkm2", "panaroo"])] == ["both"]
+    assert reg.views_for(["checkm2"]) == []
+    assert reg.views_for(["seqkit", "bakta"]) == []
+
+
+def test_unknown_names_list_the_tools_and_views_that_would_work():
+    from comparem2.tools import UnknownName
+    reg = _viewed_registry()
+    with pytest.raises(UnknownName) as caught:
+        reg.closure(["bogus"])
+    assert isinstance(caught.value, KeyError)
+    message = str(caught.value)
+    assert message.startswith("not a tool or view: bogus")
+    assert "seqkit, checkm2, bakta, panaroo" in message
+    assert message.endswith("Views: both")
+
+
+def test_a_view_generates_no_rule_and_selects_only_its_tools():
+    reg = _viewed_registry()
+    text = render(reg, ["both"], Path("/res"), Path("/db"), SAMPLES)
+    assert "rule both" not in text
+    assert {m for m in re.findall(r"^rule (\w+):", text, re.M)} == {
+        "all", "checkm2", "bakta", "download_checkm2", "download_bakta_light"}
+    targets = text.split("rule all:")[1].split("\nrule ")[0]
+    assert '"/res/checkm2/quality_report.tsv",' in targets
+    for s in SAMPLES:
+        assert f'"/res/samples/{s}/bakta/{s}.gff3",' in targets
+    # The two tools' environments, plus `basic` for curl, which fetches
+    # CheckM2's database; bakta's is fetched by `bakta_db`, in `annotation`.
+    assert set(render_envs(reg, ["both"])) == {
+        "checkm2.yaml", "annotation.yaml", "basic.yaml"}
+    assert [d.name for d in reg.databases(["both"])] == ["checkm2", "bakta-light"]
+
+
+def test_until_with_an_unknown_name_says_so_without_a_traceback(tmp_path, monkeypatch):
+    """`--until bogus` ended in a KeyError traceback from inside `closure()`."""
+    monkeypatch.chdir(tmp_path)
+    with pytest.raises(SystemExit) as caught:
+        cli_mod.main(["--until", "seqkit", "bogus", "--dry-run"])
+    message = str(caught.value.code)
+    assert message.startswith("--until: not a tool or view: bogus. Tools: seqkit,")
+    assert "biosynthesis" in message
+    # Refused before anything was written.
+    assert list(tmp_path.iterdir()) == []
+
+
+def test_a_view_renders_first_and_only_when_its_tools_have_output(tmp_path, monkeypatch):
+    from comparem2 import report as report_mod
+    reg = _viewed_registry()
+    seen = []
+
+    def toy(view, ctx, workdir):
+        seen.append((view.name, ctx.sample, ctx.samples))
+        return '<p class="toy">the view body</p>'
+
+    monkeypatch.setitem(report_mod.SECTIONS, "both", toy)
+    (tmp_path / "checkm2").mkdir()
+    (tmp_path / "checkm2" / "quality_report.tsv").write_text(
+        "Name\tCompleteness\tContamination\nA\t99.0\t0.5\n")
+
+    # bakta has produced nothing: no view.
+    body = report_mod.render_report(reg, ["both"], tmp_path, Path("db"), ("A",)).read_text()
+    assert "the view body" not in body and seen == []
+
+    # One genome's annotation is enough, as one genome's output is for a tool.
+    (tmp_path / "samples" / "A" / "bakta").mkdir(parents=True)
+    (tmp_path / "samples" / "A" / "bakta" / "A.gff3").write_text("##gff-version 3\n")
+    body = report_mod.render_report(reg, ["both"], tmp_path, Path("db"), ("A",)).read_text()
+    assert seen == [("both", None, ("A",))]
+    assert body.index('<h2 id="both">') < body.index('<h2 id="checkm2">')
+    toc = body.split('<nav class="toc">')[1].split("</nav>")[0]
+    assert toc.index("#both") < toc.index("#checkm2")
+    assert "Reads two tools." in body
+    # Tools are still what the count above the report counts.
+    assert "2 of 2 tools produced output" in body
+
+
+# --- the mimag view ------------------------------------------------------
+
+def _full_rnas():
+    from comparem2.mimag import RNAs, RRNA, STANDARD_AMINO_ACIDS
+    return RNAs(rrna=frozenset(RRNA), amino_acids=STANDARD_AMINO_ACIDS)
+
+
+@pytest.mark.parametrize("completeness, contamination, tier", [
+    (100.0, 0.0, "HIGH"),
+    (90.01, 4.99, "HIGH"),
+    (90.0, 1.0, "MEDIUM"),     # ">90%": strict
+    (95.0, 5.0, "MEDIUM"),     # "<5%": strict
+    (50.0, 9.99, "MEDIUM"),    # "≥50%": inclusive
+    (49.99, 9.99, "LOW"),
+    (0.0, 0.0, "LOW"),
+    (99.0, 10.0, "NONE"),      # "<10%" bounds every tier
+    (30.0, 35.0, "NONE"),
+])
+def test_classify_puts_each_boundary_where_table_1_does(completeness, contamination, tier):
+    from comparem2.mimag import Tier, classify
+    verdict = classify(completeness, contamination, _full_rnas())
+    assert verdict.tier is Tier[tier]
+    # Short of high is empty exactly when the tier is high.
+    assert (verdict.short_of_high == ()) == (verdict.tier is Tier.HIGH)
+
+
+def test_classify_says_what_keeps_a_genome_from_high_quality():
+    from comparem2.mimag import RNAs, STANDARD_AMINO_ACIDS, Tier, classify
+    seventeen = frozenset(sorted(STANDARD_AMINO_ACIDS)[:17])
+    draft = RNAs(rrna=frozenset({"5S"}), partial_rrna=frozenset({"16S"}),
+                 amino_acids=seventeen)
+    verdict = classify(97.31, 0.42, draft)
+    assert verdict.tier is Tier.MEDIUM
+    assert verdict.short_of_high == (
+        "no 23S", "16S partial", "tRNAs for 17 of 20 amino acids, not 18")
+
+    eighteen = RNAs(rrna=frozenset({"23S", "16S", "5S"}),
+                    amino_acids=frozenset(sorted(STANDARD_AMINO_ACIDS)[:18]))
+    assert classify(97.31, 0.42, eighteen).tier is Tier.HIGH
+
+    # Every miss is listed, in reading order, each with the bound it misses.
+    worst = classify(88.0, 12.5, RNAs())
+    assert worst.tier is Tier.NONE
+    assert worst.short_of_high == (
+        "completeness 88.00%, not >90%", "contamination 12.50%, not <5%",
+        "no 23S", "no 16S", "no 5S", "tRNAs for 0 of 20 amino acids, not 18")
+
+
+def _mimag_run(tmp_path, quality: dict, gffs: dict) -> Path:
+    """A results tree with CheckM2's table and some genomes' Bakta GFF3s."""
+    (tmp_path / "checkm2").mkdir(parents=True, exist_ok=True)
+    (tmp_path / "checkm2" / "quality_report.tsv").write_text(
+        "Name\tCompleteness\tContamination\n"
+        + "".join(f"{n}\t{a}\t{b}\n" for n, (a, b) in quality.items()))
+    for sample, text in gffs.items():
+        d = tmp_path / "samples" / sample / "bakta"
+        d.mkdir(parents=True, exist_ok=True)
+        (d / f"{sample}.gff3").write_text(text)
+    return tmp_path
+
+
+def _complete_gff3() -> str:
+    """The draft's lines plus a full 16S and 23S, and tRNAs for all 20."""
+    from comparem2.mimag import STANDARD_AMINO_ACIDS
+    head, fasta = BAKTA_DRAFT_GFF3.split("##FASTA\n")
+    trnas = "".join(
+        f"contig_1\ttRNAscan-SE\ttRNA\t{i}\t{i + 70}\t.\t+\t.\tID=X_{i};"
+        f"Name=tRNA-{a}(nnn);product=tRNA-{a}(nnn);anti_codon=nnn;amino_acid={a}\n"
+        for i, a in enumerate(sorted(STANDARD_AMINO_ACIDS), start=1000))
+    return head + BAKTA_FULL_16S_23S + trnas + "##FASTA\n" + fasta
+
+
+def _mimag_rows(body: str) -> dict[str, list[str]]:
+    table = body.split('<h2 id="mimag">')[1].split("<h2 ")[0]
+    rows = {}
+    for row in re.findall(r"<tr>(.*?)</tr>", table.split("<tbody>")[1]):
+        cells = [re.sub(r"<[^>]+>", "", c) for c in re.findall(r"<td[^>]*>(.*?)</td>", row)]
+        rows[html.unescape(cells[0])] = [html.unescape(c) for c in cells[1:]]
+    return rows
+
+
+def test_mimag_table_gives_every_genome_its_tier_and_the_reason(tmp_path):
+    complete = _complete_gff3()
+    run = _mimag_run(
+        tmp_path,
+        {"iso": (99.12, 0.31), "draft": (97.31, 0.42), "dirty": (98.0, 11.2),
+         "half": (55.0, 2.0), "noannot": (99.0, 0.1)},
+        {"iso": complete, "draft": BAKTA_DRAFT_GFF3, "dirty": complete,
+         "half": complete})
+    samples = ("draft", "iso", "dirty", "half", "noannot", "nocheck")
+    # Annotated, but absent from CheckM2's table.
+    (tmp_path / "samples" / "nocheck" / "bakta").mkdir(parents=True)
+    (tmp_path / "samples" / "nocheck" / "bakta" / "nocheck.gff3").write_text(complete)
+
+    body = render_report(CATALOGUE, ["mimag"], run, Path("db"), samples).read_text()
+    rows = _mimag_rows(body)
+    # Input order, every genome, the two without both inputs marked.
+    assert list(rows) == list(samples)
+    assert rows["iso"] == ["high", "yes", "yes", "yes", "20 of 20", ""]
+    assert rows["draft"] == ["medium", "absent", "partial", "yes", "2 of 20",
+                             "no 23S; 16S partial; tRNAs for 2 of 20 amino acids, not 18"]
+    assert rows["dirty"] == ["no tier", "yes", "yes", "yes", "20 of 20",
+                             "contamination 11.20%, not <5%"]
+    assert rows["half"] == ["medium", "yes", "yes", "yes", "20 of 20",
+                            "completeness 55.00%, not >90%"]
+    assert rows["noannot"] == ["—"] * 6
+    assert rows["nocheck"] == ["—"] * 6
+    assert "2 of 6 genomes lack a CheckM2 estimate or a Bakta annotation" in body
+    assert ("1 high-quality draft, 2 medium-quality drafts, 1 with no tier. "
+            "A high-quality draft is &gt;90% complete") in body
+    # The view is first, and the standard is cited because the table rendered.
+    assert body.index('<h2 id="mimag">') < body.index('<h2 id="checkm2">')
+    assert "doi:10.1038/nbt.3893" in body.split('<h2 id="methods">')[1]
+
+
+def test_mimag_is_absent_without_bakta_and_so_is_its_citation(tmp_path):
+    run = _mimag_run(tmp_path, {"A": (99.0, 0.5)}, {})
+    body = render_report(CATALOGUE, ["checkm2"], run, Path("db"), ("A",)).read_text()
+    assert 'id="mimag"' not in body
+    assert "10.1038/nbt.3893" not in body
+    # Not even with mimag asked for: bakta has produced nothing.
+    body = render_report(CATALOGUE, ["mimag"], run, Path("db"), ("A",)).read_text()
+    assert 'id="mimag"' not in body
+
+
+def test_a_full_run_shows_mimag_without_being_asked(tmp_path):
+    """A view renders whenever its tools ran, so `--until` naming it is one way
+    to get it, not the only one; a plain run, `selected=None`, gets it too."""
+    run = _mimag_run(tmp_path, {"A": (99.0, 0.5)}, {"A": _complete_gff3()})
+    for selected in (None, ["checkm2", "bakta"], ["mimag"], ["checkm2", "panaroo"]):
+        body = render_report(CATALOGUE, selected, run, Path("db"), ("A",)).read_text()
+        assert _mimag_rows(body)["A"][0] == "high", selected
+
+
+def test_the_duplicate_pair_gets_identical_mimag_rows(tmp_path):
+    """The standing cross-check: the same genome twice, one name with a space
+    canonicalised away, must read identically in every section."""
+    gff = _complete_gff3()
+    run = _mimag_run(tmp_path, {"116_2": (99.98, 0.21), "116_2_duplicate": (99.98, 0.21)},
+                     {"116_2": gff, "116_2_duplicate": gff})
+    rows = _mimag_rows(render_report(CATALOGUE, ["mimag"], run, Path("db"),
+                                     ("116_2", "116_2_duplicate")).read_text())
+    assert rows["116_2"] == rows["116_2_duplicate"]
+
+
+def test_mimag_reads_the_numbers_the_checkm2_section_shows(tmp_path):
+    """One reader for both, so a genome cannot be 90.0% in one table and
+    something else in the other; and the band colour is the same object."""
+    run = _mimag_run(tmp_path, {"A": (90.0, 4.99)}, {"A": _complete_gff3()})
+    body = render_report(CATALOGUE, ["mimag"], run, Path("db"), ("A",)).read_text()
+    assert _mimag_rows(body)["A"] == [
+        "medium", "yes", "yes", "yes", "20 of 20", "completeness 90.00%, not >90%"]
+    mimag_part = body.split('<h2 id="mimag">')[1].split('<h2 id="checkm2">')[0]
+    checkm2_part = body.split('<h2 id="checkm2">')[1].split("<h2 ")[0]
+    amber = "#b7791f"
+    assert f"background:{amber}" in mimag_part      # the tier swatch
+    assert f"background:{amber}" in checkm2_part    # the completeness bar
+
+
+def test_mimag_says_so_when_checkm2_has_no_columns_to_read(tmp_path):
+    (tmp_path / "checkm2").mkdir()
+    (tmp_path / "checkm2" / "quality_report.tsv").write_text("Bin\tScore\nA\t1\n")
+    d = tmp_path / "samples" / "A" / "bakta"
+    d.mkdir(parents=True)
+    (d / "A.gff3").write_text(_complete_gff3())
+    body = render_report(CATALOGUE, ["mimag"], tmp_path, Path("db"), ("A",)).read_text()
+    assert "no Completeness and Contamination columns" in body
+
+
+def test_every_view_has_a_renderer():
+    """A tool without a renderer falls back to a table of its output; a view
+    has no output of its own to fall back to."""
+    from comparem2.report import SECTIONS
+    for view in CATALOGUE.views:
+        assert view.name in SECTIONS, view.name
+
+
+def test_until_mimag_runs_checkm2_and_bakta_and_nothing_else(monkeypatch, tmp_path, capsys):
+    monkeypatch.delenv("INIT_CWD", raising=False)
+    monkeypatch.setattr(cli_mod, "missing_conda", lambda: None)
+    ran: list[list[str]] = []
+    monkeypatch.setattr(cli_mod, "run_snakemake", lambda cmd: ran.append(cmd) or 0)
+    (tmp_path / "a.fna").write_text(">c\nACGT\n")
+    out, db = tmp_path / "out", tmp_path / "db"
+    cli_mod.main([str(tmp_path / "a.fna"), "-o", str(out), "-d", str(db),
+                  "--until", "mimag", "--dry-run"])
+    err = capsys.readouterr().err
+    assert "1 assembly, 2 tools" in err
+    assert "to download: checkm2, bakta-light" in err
+    snakefile = (out / ".comparem2" / "Snakefile").read_text()
+    assert {m for m in re.findall(r"^rule (\w+):", snakefile, re.M)} == {
+        "all", "checkm2", "bakta", "download_checkm2", "download_bakta_light"}
+    assert sorted(p.name for p in (out / ".comparem2" / "envs").iterdir()) == [
+        "annotation.yaml", "basic.yaml", "checkm2.yaml"]
+    assert len(ran) == 1
+
+
+@pytest.mark.asyncio
+async def test_tui_seeds_a_views_tools_not_its_name():
+    """A view has no row, so a seeded name could never be unticked."""
+    pytest.importorskip("textual")
+    from comparem2.tui import ComparemTUI
+
+    app = ComparemTUI([], Path("results"), Path("databases"), SAMPLES, 4,
+                      selected=["mimag"])
+    async with app.run_test():
+        assert app.selected == {"checkm2", "bakta"}
+        assert "2 tools selected" in app.cost_text
 
 
 def test_every_tool_renders():
@@ -2072,9 +2421,11 @@ def test_every_tool_has_guidance():
     """The invariant that lets guidance live outside catalogue.py.
 
     Without this, adding a tool silently ships a section nobody can interpret,
-    which is the failure this whole module exists to prevent.
+    which is the failure this whole module exists to prevent. A view is held
+    to the same rule: it renders a section, so it explains one.
     """
-    assert set(GUIDANCE) == {t.name for t in CATALOGUE}
+    assert set(GUIDANCE) == ({t.name for t in CATALOGUE}
+                             | {v.name for v in CATALOGUE.views})
 
 
 def test_guidance_is_complete_and_attributed():
@@ -2248,6 +2599,166 @@ def test_guidance_escapes_angle_brackets_into_entities(tmp_path):
     body = render_report(CATALOGUE, ["checkm2"], tmp_path, Path("db"), ("A",)).read_text()
     assert "&lt;5%" in body
     assert "<5%" not in body
+
+
+def test_mimag_bands_carry_the_comparators_table_1_prints():
+    """Bowers 2017, Table 1: ">90%" and "<5%" for high, "≥50%" and "<10%" for
+    medium. The first, second and fourth are strict and the third is not, so
+    each boundary value falls on exactly one side."""
+    from comparem2.mimag import Tier, completeness_band, contamination_band
+
+    assert completeness_band(100.0) is Tier.HIGH
+    assert completeness_band(90.01) is Tier.HIGH
+    assert completeness_band(90.0) is Tier.MEDIUM
+    assert completeness_band(50.0) is Tier.MEDIUM
+    assert completeness_band(49.99) is Tier.LOW
+    assert completeness_band(0.0) is Tier.LOW
+
+    assert contamination_band(0.0) is Tier.HIGH
+    assert contamination_band(4.99) is Tier.HIGH
+    assert contamination_band(5.0) is Tier.MEDIUM
+    assert contamination_band(9.99) is Tier.MEDIUM
+    assert contamination_band(10.0) is Tier.NONE
+    assert contamination_band(35.0) is Tier.NONE
+
+
+def _checkm2_colours(tmp_path, rows: list[tuple[str, float, float]]
+                     ) -> dict[str, tuple[str, str]]:
+    """Each genome's (completeness, contamination) bar colours, as rendered."""
+    from comparem2.report import _section_checkm2
+
+    d = tmp_path / "checkm2"
+    d.mkdir(parents=True, exist_ok=True)
+    (d / "quality_report.tsv").write_text(
+        "Name\tCompleteness\tContamination\n"
+        + "".join(f"{n}\t{a}\t{b}\n" for n, a, b in rows))
+    samples = tuple(n for n, _, _ in rows)
+    body = _section_checkm2(CATALOGUE["checkm2"],
+                            Context(tmp_path, Path("db"), 1, samples), tmp_path)
+    found = {}
+    for row in re.findall(r"<tr>(.*?)</tr>", body.split("<tbody>")[1]):
+        name = re.search(r"<td>([^<]+)</td>", row).group(1)
+        comp, cont = re.findall(r"background:(#[0-9a-f]{6})", row)
+        found[name] = (comp, cont)
+    return found
+
+
+def test_checkm2_colours_a_genome_at_exactly_90_percent_amber(tmp_path):
+    """Regression: completeness was green at `>= 90` while the sentence above
+    the table, and MIMAG, say ">90%". A genome at 90.0% looked high quality and
+    was not. The colours now come from `mimag.py`, which the tier will use too.
+    """
+    green, amber, red = "#2f855a", "#b7791f", "#9b2c2c"
+    colours = _checkm2_colours(tmp_path, [
+        ("at90", 90.0, 4.99), ("over90", 90.01, 5.0),
+        ("at50", 50.0, 9.99), ("under50", 49.99, 10.0),
+    ])
+    assert colours["at90"] == (amber, green)
+    assert colours["over90"] == (green, amber)
+    assert colours["at50"] == (amber, amber)
+    assert colours["under50"] == (red, red)
+
+
+# Real lines from Bakta 1.12.1 (light database) output on thylakoid, trimmed:
+# a 266-contig draft S. aureus (GCF_026920295.1) whose only 16S is partial and
+# which has no 23S at all, plus the selenocysteine and undetermined tRNAs from an
+# E. coli K-12 run. Each marker the reader depends on is here as Bakta wrote it.
+BAKTA_DRAFT_GFF3 = """\
+##gff-version 3
+##feature-ontology https://github.com/The-Sequence-Ontology/SO-Ontologies/blob/v3.1/so.obo
+# Annotated with Bakta
+# Software: v1.12.1
+# Database: v6.0, light
+# DOI: 10.1099/mgen.0.000685
+# URL: github.com/oschwengers/bakta
+##sequence-region contig_1 1 84564
+contig_1\tBakta\tregion\t1\t84564\t.\t+\t.\tID=contig_1;Name=contig_1
+contig_1\tPyrodigal\tCDS\t654\t1892\t.\t+\t0\tID=BIDJBK_00001;Name=N-acetylglucosaminyltransferase%2C involved in polysaccharide intercellular adhesin(PIA) synthesis;locus_tag=BIDJBK_00001;product=N-acetylglucosaminyltransferase%2C involved in polysaccharide intercellular adhesin(PIA) synthesis;Dbxref=SO:0001217,UniRef:UniRef50_Q5HKQ0,VFDB:VFC0271,VFDB:VFG001285;gene=icaA
+contig_2\tInfernal\trRNA\t70707\t70821\t5.8e-14\t-\t.\tID=BIDJBK_00152;Name=5S ribosomal RNA;locus_tag=BIDJBK_00152;gene=rrf;product=5S ribosomal RNA;Dbxref=GO:0005840,GO:0003735,RFAM:RF00001,KEGG:K01985,SO:0000652
+contig_15\tInfernal\trRNA\t36427\t37435\t2.3e-32\t+\t.\tID=BIDJBK_00744;Name=16S ribosomal RNA;locus_tag=BIDJBK_00744;gene=rrs;product=16S ribosomal RNA;Dbxref=GO:0005840,GO:0003735,RFAM:RF00177,KEGG:K01977,SO:0001000;pseudo=True
+contig_52\ttRNAscan-SE\ttRNA\t1939\t2012\t.\t-\t.\tID=BIDJBK_01626;Name=tRNA-fMet(cat);locus_tag=BIDJBK_01626;product=tRNA-fMet(cat);Dbxref=SO:0000266;gene=trnfM;anti_codon=cat;amino_acid=fMet
+contig_85\ttRNAscan-SE\ttRNA\t7017\t7088\t.\t-\t.\tID=BIDJBK_02111;Name=tRNA-Arg(ccg);locus_tag=BIDJBK_02111;product=tRNA-Arg(ccg);Dbxref=SO:0001036;gene=trnR;pseudogene=unknown;anti_codon=ccg;amino_acid=Arg
+contig_215\ttRNAscan-SE\ttRNA\t912\t985\t.\t+\t.\tID=BIDJBK_02696;Name=tRNA-Ile2(cat);locus_tag=BIDJBK_02696;product=tRNA-Ile2(cat);Dbxref=SO:0000263;gene=trnI;anti_codon=cat;amino_acid=Ile2
+contig_1\ttRNAscan-SE\ttRNA\t586007\t586101\t.\t+\t.\tID=KOIAIB_00608;Name=tRNA-Xxx;locus_tag=KOIAIB_00608;product=tRNA-Xxx;pseudogene=unknown
+contig_1\ttRNAscan-SE\ttRNA\t3836222\t3836316\t.\t+\t.\tID=KOIAIB_03842;Name=tRNA-SeC(tca);locus_tag=KOIAIB_03842;product=tRNA-SeC(tca);Dbxref=SO:0005857;gene=trnU;anti_codon=tca;amino_acid=SeC
+##FASTA
+>contig_1
+CTCCAAATTTTTGCGAAAAGGATGCTTTCAAATACCAACTTTCAAGAAATAGCAATATTA
+"""
+
+# The two full-length genes the draft lacks, from 116_2's own GFF3 (Bakta 1.12.2).
+BAKTA_FULL_16S_23S = """\
+contig_1\tInfernal\trRNA\t481124\t484036\t1.8e-06\t-\t.\tID=FIKOOB_00476;Name=23S ribosomal RNA;locus_tag=FIKOOB_00476;gene=rrl;product=23S ribosomal RNA;Dbxref=GO:0005840,GO:0003735,RFAM:RF02541,KEGG:K01980,SO:0001001
+contig_1\tInfernal\trRNA\t484381\t485937\t1.6e-49\t-\t.\tID=FIKOOB_00477;Name=16S ribosomal RNA;locus_tag=FIKOOB_00477;gene=rrs;product=16S ribosomal RNA;Dbxref=GO:0005840,GO:0003735,RFAM:RF00177,KEGG:K01977,SO:0001000
+"""
+
+
+def test_bakta_reader_finds_what_the_rna_criteria_count(tmp_path):
+    """A partial 16S is not a 16S, a pseudo-tRNA keeps its amino acid but does
+    not count, and SeC and an undetermined tRNA are not among the 20."""
+    from comparem2.report import _read_bakta
+
+    gff = tmp_path / "draft.gff3"
+    gff.write_text(BAKTA_DRAFT_GFF3)
+    annotation = _read_bakta(gff)
+    assert annotation.rnas.rrna == {"5S"}
+    assert annotation.rnas.partial_rrna == {"16S"}
+    # fMet is Met and Ile2 is Ile. The pseudo Arg, the SeC and the Xxx are not.
+    assert annotation.rnas.amino_acids == {"Met", "Ile"}
+    # The counts the bakta section shows, unchanged, and nothing after ##FASTA.
+    assert annotation.counts == {"region": 1, "CDS": 1, "rRNA": 2, "tRNA": 5}
+
+
+def test_one_full_length_rrna_settles_a_subunit_its_fragments_do_not(tmp_path):
+    from comparem2.report import _read_bakta
+
+    head, fasta = BAKTA_DRAFT_GFF3.split("##FASTA\n")
+    gff = tmp_path / "complete.gff3"
+    gff.write_text(head + BAKTA_FULL_16S_23S + "##FASTA\n" + fasta)
+    rnas = _read_bakta(gff).rnas
+    assert rnas.rrna == {"5S", "16S", "23S"}
+    assert rnas.partial_rrna == frozenset()
+
+
+def test_standard_amino_acid_reads_trnascan_names():
+    from comparem2.mimag import STANDARD_AMINO_ACIDS, standard_amino_acid
+
+    assert len(STANDARD_AMINO_ACIDS) == 20
+    assert standard_amino_acid("fMet") == "Met"
+    assert standard_amino_acid("Ile2") == "Ile"
+    assert standard_amino_acid("ALA") == "Ala"
+    assert standard_amino_acid(" gly ") == "Gly"
+    for name in ("SeC", "Pyl", "Xxx", "Undet", "Sup", "iMet", ""):
+        assert standard_amino_acid(name) is None, name
+
+
+def test_checkm2_reader_leaves_out_rows_it_cannot_read():
+    """A number that does not parse was drawn as 0.0%, which a tier would read
+    as a low-quality draft. It is now a genome with no result."""
+    from comparem2.report import _checkm2_quality
+
+    rows = [["Name", "Completeness", "Contamination"],
+            ["A", "97.5", "1.25"], ["B", "n/a", "0.5"], ["C", "nan", "0.1"],
+            ["D", "88.0"], ["E", "100", "inf"]]
+    assert _checkm2_quality(rows, ("A", "B", "C", "D", "E")) == {"A": (97.5, 1.25)}
+    assert _checkm2_quality([["Bin", "Completeness"]], ("A",)) is None
+
+
+def test_checkm2_prose_states_the_bound_its_colours_use(tmp_path):
+    """The guidance said "≥90%" and the page said ">90%" over one table."""
+    from comparem2.mimag import HIGH_COMPLETENESS, HIGH_CONTAMINATION
+
+    reading = dict(GUIDANCE["checkm2"].reading)["Completeness"]
+    assert f">{HIGH_COMPLETENESS:g}%" in reading
+    assert "≥90" not in reading and ">=90" not in reading
+
+    d = tmp_path / "checkm2"
+    d.mkdir(parents=True)
+    (d / "quality_report.tsv").write_text(
+        "Name\tCompleteness\tContamination\nA\t99.1\t0.4\n")
+    body = render_report(CATALOGUE, ["checkm2"], tmp_path, Path("db"), ("A",)).read_text()
+    assert (f"&gt;{HIGH_COMPLETENESS:g}% complete, "
+            f"&lt;{HIGH_CONTAMINATION:g}% contaminated") in body
 
 
 # --- TUI -----------------------------------------------------------
@@ -5551,6 +6062,8 @@ def test_hand_written_docs_name_real_tools_in_until_examples():
     root = Path(__file__).resolve().parents[2]
     every = [t.name for t in CATALOGUE]
     without_gtdb = sorted(n for n in every if n != "gtdbtk")
+    # A view is a name `--until` takes too, so naming one is not a typo.
+    accepted = set(every) | {v.name for v in CATALOGUE.views}
 
     for page in sorted((root / "docs").glob("*.md")):
         text = page.read_text()
@@ -5561,7 +6074,7 @@ def test_hand_written_docs_name_real_tools_in_until_examples():
             # tool; real tool names are lower-case.
             named = [w for w in block.replace("\\", "").split()
                      if w and w == w.lower()]
-            unknown = [n for n in named if n not in every]
+            unknown = [n for n in named if n not in accepted]
             assert not unknown, f"{page.name}: not tools: {unknown}"
             # A list this long is the "all but GTDB-Tk" example, and the whole
             # point of it is to be complete.

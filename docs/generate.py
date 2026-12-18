@@ -118,6 +118,8 @@ def analyses_page() -> str:
         f"databases{note}. `comparem2` prints the total before downloading anything.\n\n"
     )
 
+    parts.append(views_section())
+
     for tool in CATALOGUE:
         entry = GUIDANCE[tool.name]
         parts.append(f"---\n\n## {tool.name}\n\n{entry.blurb}\n\n")
@@ -183,6 +185,38 @@ def analyses_page() -> str:
     return "".join(parts)
 
 
+def views_section() -> str:
+    """Every view, as the report shows it first and `--until` accepts it.
+
+    A view has no command line to render, so what stands in for one is the
+    `--until` call that produces it.
+    """
+    if not CATALOGUE.views:
+        return ""
+    parts = [
+        "---\n\n## Views\n\n"
+        "A view is a table the report builds from tools that have already run. "
+        "It has no step, environment or database of its own: naming it in "
+        "`--until` runs exactly the tools it reads, and a report shows it, "
+        "first, whenever those tools ran. `--report-only` adds it to a report "
+        "from an earlier run. The example report opens with one.\n\n"
+    ]
+    for view in CATALOGUE.views:
+        entry = GUIDANCE[view.name]
+        parts.append(f"### {view.name}\n\n{entry.blurb}\n\n")
+        parts.append(f"**How it works.** {entry.method}\n\n")
+        parts.append("Reads " + ", ".join(f"`{n}`" for n in view.needs) + "\n\n")
+        parts.append(f"```\ncomparem2 *.fna --until {view.name}\n```\n\n")
+        parts.append("**Reading the output**\n\n")
+        for label, text in entry.reading:
+            parts.append(f"  - *{label}*: {text}\n")
+        parts.append("\n**What it cannot tell you**\n\n")
+        for caveat in entry.caveats:
+            parts.append(f"  - {caveat}\n")
+        parts.append("\n")
+    return "".join(parts)
+
+
 # --- 99 citation ----------------------------------------------------
 
 CITATION_HEADER = f"""
@@ -230,7 +264,20 @@ def citation_page() -> str:
                 parts.append(f"    <br>*{citation.note}*\n")
         parts.append("\n")
 
-    distinct = citations([t.name for t in CATALOGUE])
+    # The standards a view applies are cited like a tool's paper: the report's
+    # Methods list carries them whenever the view rendered.
+    for view in CATALOGUE.views:
+        entry = GUIDANCE[view.name]
+        parts.append(f"### {view.name} (a view)\n\n")
+        for citation in (entry.citation, *entry.also):
+            parts.append(f"  - {citation.text}. "
+                         f"[doi:{citation.doi}]({citation.url})\n")
+            if citation.note:
+                parts.append(f"    <br>*{citation.note}*\n")
+        parts.append("\n")
+
+    distinct = citations([t.name for t in CATALOGUE]
+                         + [v.name for v in CATALOGUE.views])
     parts.append(
         f"## BibTeX\n\nAll {len(distinct)} distinct references are in "
         "`papers/tools.bib` in the repository, fetched from Crossref rather "

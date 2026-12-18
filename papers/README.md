@@ -39,11 +39,12 @@ title, licence, link, and a statement that no changes were made. The published
 *Nature Methods* CheckM2 paper is also not redistributable (Springer Nature
 text-and-data-mining licence, no CC) — only the preprint here is.
 
-`tools.bib` holds 26 BibTeX entries, fetched from Crossref (or DataCite, for the
+`tools.bib` holds 29 BibTeX entries, fetched from Crossref (or DataCite, for the
 Zenodo record) rather than hand-typed. Every PDF was checked with
 `pdftotext -f 1 -l 1` against its expected title, so none is a stray error page.
 
-`SUMMARIES.md` is the long-form reading of all 23 papers (2026-09-02): per tool,
+`SUMMARIES.md` is the long-form reading of all 23 papers (2026-09-02), plus
+Bowers 2017 (2026-12-14): per tool,
 what it does, how to read each column, caveats, a table of every quantitative
 claim with the verbatim quote it came from, and a *Not established* list of what
 the papers do not answer. The condensed version is `src/comparem2/guidance.py`,
@@ -98,6 +99,22 @@ pipeline executes or ships them and the report describes what they do.
 | Snakemake | Mölder et al. 2025, *F1000Research* 10:33 (**v3**) | 10.12688/f1000research.29032.3 | The executor. Supplied by Carl; v3 supersedes the v2 I first pulled. |
 | CompareM2 | Kobel et al. 2025, *Bioinformatics* 41:btaf517 | 10.1093/bioinformatics/btaf517 | The pipeline itself. CC-BY 4.0. |
 
+## The standard the report applies
+
+Not a tool and not a method a tool runs: the `mimag` view reads CheckM2's and
+Bakta's outputs and applies this paper's quality tiers to them.
+
+| | Citation | DOI | Why it matters here |
+| --- | -------- | --- | ------------------- |
+| MIMAG | Bowers et al. 2017, *Nat. Biotechnol.* 35:725–731 | 10.1038/nbt.3893 | Every threshold in `src/comparem2/mimag.py`. CC BY 4.0, read from the PDF's own stamp. |
+
+`mimag - Bowers 2017 - MISAG and MIMAG.pdf`, md5 `6c9905df0209`, 8 pages, fetched
+2026-12-14. It is the published PDF from before the two 2018 corrections, which
+change an author's name, an affiliation and an acknowledgement, and nothing in
+Table 1 or the tier definitions. Read on PMC (PMC7609277, PMC7608355). One
+glyph does not survive `pdftotext`: the `≥` in `≥50%` comes out as `q`, from an
+embedded Symbol font, so that bound was checked on the rendered page instead.
+
 ## Gaps
 
 None outstanding. Three things are deliberately not the version of record:
@@ -122,3 +139,8 @@ Society, JOSS, Wellcome Open Research, F1000Research), and
 for the ones behind a CDN that blocks direct requests (Oxford, Wiley, BMC, ASM).
 The Europe PMC REST `fullTextPDF` endpoint 404s and `pmc.ncbi.nlm.nih.gov`
 serves a bot-check page; neither is usable.
+
+By 2026-12-14 `?pdf=render` served a challenge page too. Bowers 2017 came
+from OSTI instead, `https://www.osti.gov/servlets/purl/1375044`, found through
+`https://www.osti.gov/api/v1/records?doi=<doi>`, which lists the record for any
+paper with US Department of Energy funding.

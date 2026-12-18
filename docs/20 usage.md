@@ -64,7 +64,7 @@ it looked.
 | `-d`, `--databases` | `~/.comparem2/databases` | where databases live |
 | `-t`, `--cores` | `4` | cores for Snakemake; under a profile, left to the profile unless given |
 | `--profile DIR\|NAME` | `$SNAKEMAKE_PROFILE` | Snakemake profile, for submitting to a cluster queue; `none` runs locally despite the variable |
-| `--until TOOL...` | *(all)* | run only these tools and their dependencies |
+| `--until TOOL...` | *(all)* | run only these tools and their dependencies; a view, such as `mimag`, runs the tools it reads |
 | `--set TOOL-FLAG=VALUE` | — | override a tool argument; repeatable |
 | `--tui` | off | interactive keyboard interface |
 | `--conda-prefix DIR` | `~/.comparem2/envs` | where the tool environments go |
@@ -125,6 +125,24 @@ prerequisites follow. Two combinations worth knowing:
 
 The second is the single biggest saving available. GTDB-Tk is 60.8 GB of the
 download and everything else together is roughly 3 GB.
+
+### Views
+
+A view is the one name `--until` takes that is not a tool. It is a table the
+report builds from tools that have already run, and naming it runs exactly
+those tools. There is one:
+
+```bash
+comparem2 *.fna --until mimag    # runs checkm2 and bakta, adds the MIMAG table
+```
+
+`mimag` gives each genome its tier under the MIMAG standard: high-, medium- or
+low-quality draft, from CheckM2's completeness and contamination and the rRNA
+and tRNA genes in Bakta's annotation. A view has no step of its own, so it
+appears in any report whose run included the tools it reads, a full run
+included. `--report-only` adds it to a report from an earlier run without
+re-running anything. What each column means is in
+[the analyses page](30 what analyses does it do.md#views).
 
 ## Passthrough parameters
 

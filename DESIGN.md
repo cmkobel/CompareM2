@@ -26,7 +26,7 @@ workflow.
 
 ```
 src/comparem2/
-  tools.py      the contract: Tool, Database, Context, Registry, Scope
+  tools.py      the contract: Tool, View, Database, Context, Registry, Scope
   catalogue.py  the fourteen specs — command lines and outputs
   guidance.py   what each tool does and how to read it, for the report
   snakefile.py  generates the Snakefile and the six env files
@@ -38,6 +38,7 @@ src/comparem2/
   steps.py      the small steps a rule runs around a command
   carve_scip.py the wrapper in front of `carve`
   biosynthesis.py  the one tool that is ours
+  mimag.py      the MIMAG bounds, each defined once
   demo/         the bundled plasmids behind `--demo`
 ```
 
@@ -284,6 +285,16 @@ without an explanation.
 citation list — and CI fails if they are stale. The analyses page renders each
 tool's *actual* command line, so it cannot describe something that does not run.
 
+**A view is a section read across tools, and a name `--until` accepts.**
+`tools.View` has a name, a summary and the tools it `needs`, and nothing else:
+no command, environment, database or output. `Registry.closure()` swaps a view
+for its tools, so naming one in `--until` selects exactly what it reads, the
+way a pseudo rule would, and every caller of `closure()` got that for free:
+the CLI, the Snakefile, the environment files, the database total, the report
+and the TUI. The report renders views before the tool sections, whenever every
+tool a view reads has produced something. Old runs gain them under
+`--report-only`, because nothing about a run changes when a view is added.
+
 ## Rules that must not be quietly undone
 
 Each of these exists because something broke, or because undoing it would break
@@ -362,6 +373,15 @@ something already published. The post-mortems are in
   3.5.0 was published. The same holds for any one tool's command, which is
   fine when the change is meant to reach old results and a cost when it is
   cosmetic. A test spells the two lines out.
+- **A view is not a tool, and iterating the registry yields tools only.** A
+  view generates no rule and has no environment, so the counts (fourteen
+  tools, eighteen rules, six environments) do not move when one is added, and
+  nothing re-runs. The tempting shortcut is a `Tool` with no command. Every
+  loop that builds rules, environments, docs and the TUI's rows iterates the
+  registry, and each one would then have to learn to skip it. A machine-
+  readable file is the one thing a view cannot give; wanting one is the
+  reason to write a tool instead. A view's needs are tools, never another
+  view.
 - **"Has this already run" is answered from the declared outputs, by one
   function.** `tools.completion()`, counted per unit of work — per genome for a
   genome-scope tool. The TUI's opening state, `any_outputs_exist` and the
@@ -492,6 +512,13 @@ something already published. The post-mortems are in
   result, the sentence says so. Confabulation dressed as insight is the failure
   mode that reads best, so it gets a deterministic gate rather than a second
   opinion.
+- **A threshold the report draws is defined once, with the comparator its
+  source prints.** The MIMAG bounds live in `mimag.py` and nowhere else; the
+  checkm2 colours, the sentence above that table and the `mimag` tiers all
+  read them. Before that module the colours said `>= 90` and the sentence
+  said ">90%", over the same rows, so a genome at exactly 90.0% was drawn
+  high quality and was not. The two had been written side by side, and
+  nothing compared them. A test pins each boundary value to one side.
 - **A compound on the biosynthesis panel is probed in the form its pathway ends
   at, and no two members may come from one nutrient family.** Free thiamine,
   folate and lipoate are salvage substrates rather than biosynthetic products:

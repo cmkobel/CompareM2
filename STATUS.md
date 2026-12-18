@@ -5,12 +5,114 @@ re-run, which is why it is not in [DESIGN.md](DESIGN.md) — decisions should no
 need editing because a tool was verified again.
 
 Last updated **2026-11-09**. The tool numbers are from runs on thylakoid; the
-pre-tag checks for v3.1.0 are from the laptop and say so.
+pre-tag checks for v3.1.0 are from the laptop and say so. The *mimag* section
+below was added 2026-12-14 and extended 2026-12-18.
+
+## The mimag view, executed 2026-12-14 on thylakoid
+
+Branch `mimag`, run from a scratch copy at `/evo/postdoc/cm2-mimag`, against
+the shared databases (*Where things live on thylakoid*) and a fresh conda
+prefix. Nothing was pushed, so no CI has run on it.
+
+**`--until mimag` over the eight showcase genomes**, fetched from NCBI's
+datasets API the same day; all eight are 2.04–2.25 Mb, as `docs/07` says.
+**10 jobs, exit 0, 274 s**, including building the three environments it
+needs (`annotation`, `checkm2`, and `basic` for the CheckM2 fetch) in an empty
+prefix. The jobs were eight bakta, one checkm2 and `all`, with no downloads,
+since both databases were present. Bakta 1.12.2, database 6.0 light. CheckM2
+gave exactly `docs/07`'s numbers: 100.0% complete (*S. mitis* B6 99.97%),
+0.09–0.38% contamination.
+
+**All eight are high-quality drafts, including Spseudo_IS7493.** The plan
+expected IS7493 (3 rRNA, 41 tRNA in the example report) to be held back. Its
+three rRNA genes are one complete operon, 5S, 23S and 16S at
+2,078,047–2,082,935. Its 41 tRNA genes cover 19 of the 20 amino acids: there
+is no valine tRNA in the assembly. MIMAG asks whether each gene is present, not
+how many copies there are, and 19 clears 18.
+
+**`--report-only` over copies of two older runs**, `CompareM2/results_full13`
+(four *E. faecium*) and `cm2-e2e/results_full` (seven *S. aureus*). Among the
+results, only `report.html` was written.
+
+- 116_2 and `116_2 duplicate` get identical rows, high, 20 of 20: the standing
+  cross-check holds here too.
+- GCF_026920295.1, a 266-contig draft, is the one medium-quality draft: "no
+  23S; 16S partial". Its rRNA calls are three 5S and one 16S that Bakta marks
+  `pseudo=True`.
+- The other nine are high.
+
+**An independent reading agrees on every row.** An awk script reads the same
+raw files and shares no code with `report.py`. It agrees with the rendered
+table on all 19 genomes (4 + 7 + 8).
+
+**Nothing re-runs because of this branch.** The generated Snakefile and
+environment files match `master` byte for byte after normalising the
+checkout's own path: 18 of 18 files, across the whole catalogue, the fast
+four, checkm2 with bakta, and fasttree. `--until mimag` generates the same
+Snakefile as `--until checkm2 bakta`. Over the finished showcase directory,
+both the dry run and a second real run say "Nothing to be done", and the
+second still writes the report.
+
+Also run:
+
+- `--setup --until mimag` deploys three environments.
+- `--until mimg` exits with the list of tools and views, not a traceback.
+- The old and new bakta counting give identical feature counts on all 55 Bakta
+  GFF3s on thylakoid.
+- 435 unit tests pass on the laptop (Python 3.14). On thylakoid 434 pass and 1
+  skips, because the scratch copy is not a git checkout.
+
+**Looked at, not only parsed.** Headless Chrome screenshots, light and dark at
+1,100 px wide. The first version, nine columns with completeness and
+contamination, overflowed the text column on the 38-character GCF name. The
+seven-column table fits, and its reason column wraps in the worst case (all
+six conditions missed).
+
+**End to end, all fourteen tools and the view, 2026-12-18.** The same eight
+genomes and output directory, with no `--until`: **51 jobs, exit 0, 904 s**,
+building the three environments the first run had not needed. It ran as an
+account that cannot write the shared database directory, so it used a
+run-local `-d` holding links to the shared Bakta, CheckM2 and GTDB, and
+fetched AMRFinder's database into it. The shared `amrfinder/` holds only its
+`.updated` marker, so a run as `thylakoid` would also fetch it. Changing `-d`
+changes the command lines, so Bakta and CheckM2 ran again.
+
+- The mimag table is the report's first section, above seqkit, with the
+  same eight rows as `--until mimag` gave.
+- A dry run and a second real run both say "Nothing to be done".
+- `--report-only` writes only `report.html`. It differs from the run's own
+  report only in the provenance line.
+- Screenshots, light and dark, show the table fitting the text column.
+
+**Against the checked-in example report** (the GenomeDK run of 2026-10-09,
+rendered 2026-11-11), section by section. Ten tool sections are
+byte-identical HTML, trees included: seqkit, gtdbtk, bakta, amrfinder, mlst,
+mashtree, treecluster, skani, carveme and biosynthesis. checkm2 differs only in
+the two sentences this branch changed, and methods only by the Bowers entry.
+Panaroo differs, and snp-dists and FastTree with it, because the fresh
+`perl` environment solved to **panaroo 1.8.1** where that run had 1.8.0:
+
+- 3,749 clusters and 1,254 core here, against 3,764 and 1,252;
+- a filtered core alignment of 1,079,083 columns, against 1,077,439;
+- D39/R6 still 55 SNPs, and the other pairs 2–221 more;
+- the same tree topology, with branch lengths moving in the third digit.
+
+**The example report is now this run**, rendered over it on 2026-12-18 with
+the title and a relative command passed explicitly (181,781 bytes). It differs
+from the run's own report only in the title and provenance line, and it holds
+no absolute path. The GenomeDK run it replaces is no longer reachable from the
+maintainer's account, so `--report-only` over it was not an option.
+`docs/07` was checked figure by figure against this run: the D39/R6 branch
+lengths (1.6e-5, 3.7e-5), the tree topology, and the 530 and 85 reactions
+unique to R6 and D39 all hold. The filtered core alignment is now 1,079,083
+columns. The shared-reaction figure was 1,048 and is 1,049: D39 has 1,134
+reactions, 85 of them its own, and the SBML files agree.
 
 ## The docs showcase run: eight genomes, all fourteen tools, through SLURM
 
 **Superseded as the checked-in report on 2026-10-09** by the 3.5.0 run (see
-*The 3.5.0 release check, on GenomeDK*). What follows describes the 2026-09-08
+*The 3.5.0 release check, on GenomeDK*). That run was in turn superseded
+on 2026-12-18 by the thylakoid run under *The mimag view*. What follows describes the 2026-09-08
 run and its copies, which are still in `results_showcase` on GenomeDK.
 
 2026-09-08 on GenomeDK. Eight complete *Streptococcus mitis* group genomes

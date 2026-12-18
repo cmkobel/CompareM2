@@ -608,7 +608,13 @@ class ComparemTUI(App):
         # download one keypress from a user who had not read the table yet, and
         # it made the interface a confirmation step rather than a choice. `a`
         # is still one key away for anyone who does want everything.
-        self.selected: set[str] = set(selected) if selected else set()
+        #
+        # A view seeds the tools it reads, since a view has no row to mark:
+        # `--tui --until mimag` opens on checkm2 and bakta, each toggleable.
+        # Seeding the name itself would leave it in the set unseen, where no
+        # key could ever remove it.
+        self.selected: set[str] = (set(CATALOGUE.expand(selected))
+                                   if selected else set())
         # Every database in the catalogue, and the rule name that fetches each.
         # All four are shown rather than only the ones the selection needs: the
         # row is as much an answer to "do I already have GTDB" as it is a
