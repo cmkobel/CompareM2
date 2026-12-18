@@ -804,6 +804,28 @@ def test_only_selected_databases_get_download_rules():
     assert "download_" not in text
 
 
+def test_a_fetched_database_gets_no_download_rule(tmp_path):
+    """A download rule re-runs when its environment file changes, and 3.6.0's
+    Python floor changed `basic`, where GTDB's rule runs: in the output
+    directory that first fetched it, an upgrade would have fetched 60.8 GB
+    again. With no rule, the stamp is a plain input that nothing can re-run.
+    The tool still waits on it, and a database without a stamp keeps its rule.
+    """
+    db = tmp_path / "db"
+    gtdb = CATALOGUE["gtdbtk"].database.ready_path(db)
+    gtdb.parent.mkdir(parents=True)
+    gtdb.touch()
+
+    text = render(CATALOGUE, None, tmp_path / "res", db, SAMPLES)
+    assert "rule download_gtdb:" not in text
+    assert "download_gtdb" not in text.split("rule all:")[0]
+    assert f'"{gtdb}",' in text.split("rule gtdbtk:")[1].split("output:")[0]
+    for other in ("checkm2", "gtdb", "bakta_light", "amrfinder"):
+        if other != "gtdb":
+            assert f"rule download_{other}:" in text
+            assert f"download_{other}" in text.split("rule all:")[0]
+
+
 def test_amrfinder_database_lives_under_databases():
     """Fetched by `amrfinder_update -d`, read by `amrfinder -d <dir>/latest`.
 

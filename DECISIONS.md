@@ -4834,3 +4834,38 @@ checkm2 alone, and the remaining tools matched thylakoid.
 - **CI.** `demo` runs on macOS now, and the `gtdbtk` job no longer patches
   `main()` there. `arm_probe.sh` runs `main()` unpatched as well.
 
+## 2026-12-18 — a present database gets no download rule
+
+Found while preparing 3.6.0. The Python floor `basic` gained on 2026-12-09
+changed `basic.yaml`, and `download_gtdb` and `download_checkm2` run in
+`basic`. Snakemake re-runs a job whose environment file changed. Its metadata
+for a database's `ready` path lives in the output directory that ran the
+fetch, so upgrading 3.5.2 to 3.6.0 and re-running into that directory would
+have fetched GTDB (60.8 GB) and CheckM2 (1.7 GB) again, then re-run GTDB-Tk
+and CheckM2 on every genome, their input being new. Every other output
+directory would not. Measured on a toy workflow of the same shape with
+Snakemake 9.27.1: the download re-ran with *"Software environment definition
+has changed since last execution"*, and everything after it followed.
+
+**`render()` now writes a download rule, and lists it in `localrules`, only
+for a database whose `ready` path is not on disk.** A present database is an
+input nothing produces, as a genome is, so no trigger can reach its fetch. The
+same toy, with the rule left out after the fetch and the environment changed:
+*"Nothing to be done"*. `cli.py` already said "to download" by the same test,
+and the TUI's `present` too.
+
+Why this, and not:
+
+- **`--rerun-triggers` without `software-env`.** It would also stop tools
+  re-running when their environment really changed, which 3.5.1 (scip) and
+  3.5.2 (TensorFlow) relied on.
+- **A guard in the fetch's shell.** Snakemake deletes a job's outputs before
+  re-running it, so the guard would need a second marker, and 3.5.2's
+  databases do not have one.
+- **Release notes telling users to pick a new output directory.** Adding a
+  genome to a finished run is the workflow 3.5.1 made work.
+
+What it gives up: nothing re-fetches a present database. Nothing did before,
+in any output directory but the one that fetched it, so a new database release
+already needed a new `ready` path. That is now true everywhere.
+

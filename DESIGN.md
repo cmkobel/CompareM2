@@ -83,11 +83,13 @@ why. Snakemake deploys all six; nothing expects a tool on PATH.
 
 **Databases fetch themselves, as workflow rules.** Each `Database` declares a
 `fetch` and a `ready` path, and a `download_<name>` rule is generated whose
-output is that path. Every tool takes its database's `ready` path as an input.
-Downloads therefore inherit what Snakemake is already good at: a present
-database is skipped, a half-finished one is redone, fetching overlaps unrelated
-work, and ordering is the DAG's problem. A separate `--download` phase would
-have reimplemented all of it.
+output is that path, for a database whose `ready` path is not on disk yet.
+Every tool takes its database's `ready` path as an input. Downloads therefore
+inherit what Snakemake is already good at: a half-finished database is redone,
+fetching overlaps unrelated work, and ordering is the DAG's problem. A separate
+`--download` phase would have reimplemented all of it. A present database gets
+no rule, so its `ready` path is an input nothing produces, and nothing can
+re-run its fetch.
 
 `ready` is a real file the tool needs wherever possible, not a stamp, because a
 stamp can outlive the data it claims.
@@ -310,6 +312,12 @@ something already published. The post-mortems are in
   is the same string. A rename orphans all three and makes a published tool look
   like a different one — and the repository has already absorbed one rename
   (`comparem2` → `CompareM2`), which still emits redirect notices.
+- **A database that is present gets no download rule.** With one, Snakemake
+  re-runs the fetch whenever that rule's environment file changes, in the
+  output directory that recorded the fetch. 3.6.0's Python floor in `basic`
+  would have downloaded GTDB's 60.8 GB again there, and re-run GTDB-Tk and
+  CheckM2 after it. The same goes for any later change to `basic` or
+  `annotation`, which hold the four download rules.
 - **Pin a minimum version for every tool.** An unconstrained bioconda spec lets
   the solver reach back years to satisfy some other package's constraint. Two
   tools resolved to builds that installed cleanly and crashed on first use.
