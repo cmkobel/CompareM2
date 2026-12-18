@@ -1,10 +1,103 @@
 # Draft: bakta on linux-aarch64 installs, then crashes on the first genome
 
-**Unsent, and the destination is not settled.** Measured 2026-11-10 on the
-laptop, an M1 running Asahi Linux (linux-aarch64, 16 KiB pages). Working
-material, outside git: `~/cm2-aarch64/` — the failed pipeline run (`full13/`),
-the bakta 1.11.4 runs with pyhmmer 0.11.4 (`bakta1114-pyhmmer011/`), and the
-patched-prefix run (`full13b/`).
+**Unsent. Drafted as a PR 2026-12-18, ready to send.** Destination: a PR
+against [bioconda/bioconda-recipes](https://github.com/bioconda/bioconda-recipes),
+`recipes/bioconda-repodata-patches/`, from a fork branch. Measured 2026-11-10
+on the laptop, an M1 running Asahi Linux (linux-aarch64, 16 KiB pages).
+Working material, outside git: `~/cm2-aarch64/` — the failed pipeline run
+(`full13/`), the bakta 1.11.4 runs with pyhmmer 0.11.4
+(`bakta1114-pyhmmer011/`), and the patched-prefix run (`full13b/`).
+
+## The PR as drafted
+
+Everything below this section is the working note it was written from.
+
+**Title:** `Update repodata patch: pyhmmer <0.12 for bakta <1.12.0`
+
+**Body:**
+
+> pyhmmer 0.12.0 (2026-01-21) made the text attributes of its result objects
+> `str` instead of `bytes`. bakta followed in 1.12.0 (oschwengers/bakta#421)
+> and now requires `pyhmmer >=0.12.0`. Every earlier bakta that depends on
+> pyhmmer, 1.8.2 to 1.11.4, calls `.decode()` on those attributes, for
+> example
+> [`bakta/features/orf.py` line 25 at v1.11.4](https://github.com/oschwengers/bakta/blob/v1.11.4/bakta/features/orf.py#L25),
+> but declares `pyhmmer >=0.10.x` with no ceiling. A fresh install of any of
+> them therefore gets pyhmmer 0.12 and fails on the first genome:
+>
+> ```
+>   File ".../bakta/features/orf.py", line 25, in detect_spurious
+>     orf = orf_by_aa_digest[hit.name.decode()]
+> AttributeError: 'str' object has no attribute 'decode'. Did you mean: 'encode'?
+> ```
+>
+> This hits everyone who pins bakta <1.12. It hits linux-aarch64 without a
+> pin: bakta 1.12 needs `blast >=2.17.0`, which has no linux-aarch64 build
+> yet (#58217), so the solver falls back to bakta 1.11.4.
+>
+> This PR adds `<0.12` to the pyhmmer dependency of bakta <1.12.0, the same
+> pattern as the nanosim/scikit-learn entry above it.
+>
+> - Every tag from v1.8.2 to v1.11.4 has `.decode()` calls on pyhmmer
+>   attributes (2 up to 1.9.4, 5 from 1.10.0), and v1.12.0 has none.
+> - Run against the current `noarch/repodata_from_packages.json`, the script
+>   changes 19 records more than it does without this entry: every bakta
+>   build from 1.8.2 to 1.11.4, and nothing else.
+> - With pyhmmer 0.11.4, bakta 1.11.4 on linux-aarch64 gives the same
+>   summary counts and byte-identical `.faa` files as bakta 1.12.1 on
+>   linux-64, on four *E. faecium* genomes against the db v6.0 light
+>   database.
+
+**Diff**, against `master` at the time of drafting (`meta.yaml` version
+20260824). Set the version to the day it is sent:
+
+```diff
+--- a/recipes/bioconda-repodata-patches/gen_patch_json.py
++++ b/recipes/bioconda-repodata-patches/gen_patch_json.py
+@@ -176,6 +176,14 @@
+             for i, dep in enumerate(deps):
+                 if dep.startswith("scikit-learn") and has_no_upper_bound(dep):
+                     deps[i] += ",<=0.22.1"  # append an upper bound
++                    break
++
++        # bakta <1.12.0 calls .decode() on pyhmmer's text attributes, which are str from pyhmmer 0.12.0 on
++        # bakta 1.12.0 moved to pyhmmer >=0.12.0: https://github.com/oschwengers/bakta/pull/421
++        if record_name == 'bakta' and has_dep(record, "pyhmmer") and parse_version(version) < parse_version("1.12.0"):
++            for i, dep in enumerate(deps):
++                if dep.startswith("pyhmmer") and has_no_upper_bound(dep):
++                    deps[i] += ",<0.12"
+                     break
+ 
+         # snakemake <8.1.2 requires pulp <2.8.0
+--- a/recipes/bioconda-repodata-patches/meta.yaml
++++ b/recipes/bioconda-repodata-patches/meta.yaml
+-{% set version = "20260824" %}
++{% set version = "<YYYYMMDD of sending>" %}
+```
+
+**How it was checked, 2026-12-18:**
+
+- *Where patches go now.* `bioconda/bioconda-repodata-patches` has not been
+  pushed to since 2021-03-15. The patches moved into bioconda-recipes as the
+  recipe `bioconda-repodata-patches`, which is maintained: #62267 (snakemake,
+  merged 2026-01-30) and #64539 (snakemake-minimal, merged 2026-04-20) each
+  changed `gen_patch_json.py` and nothing else.
+- *That anaconda.org serves them.* snakemake-minimal 9.10.0 has no
+  `referencing` in `noarch/repodata_from_packages.json` and has it in the
+  served `noarch/repodata.json`. bakta is `noarch`, the one subdir a
+  linux-aarch64 solve reads bakta from, and `noarch` is in the script's
+  `SUBDIRS`, though linux-aarch64 is not.
+- *The tags.* A blobless clone of oschwengers/bakta, `git grep` for
+  `.(name|accession|description).decode(` at every tag from v1.8.2 to
+  v1.12.2. In v1.11.4: `expert/protein_hmms.py` lines 24, 26, 29,
+  `features/cds.py` 371, `features/orf.py` 25.
+- *The script.* The current `gen_patch_json.py`, run with `SUBDIRS` cut to
+  `noarch` and the downloaded repodata, with and without the entry, and the
+  two `patch_instructions.json` compared.
+- *Not done:* a solve against the patched index, which only exists once the
+  PR is merged. That linux-aarch64 then resolves bakta 1.11.4 with pyhmmer
+  0.11.4 is inferred from the 2026-11-10 solve with `pyhmmer <0.12` added by
+  hand.
 
 ## What happens
 
@@ -54,18 +147,21 @@ fetches (`software-min` 1.11). Four genomes, `tests/E._faecium`, exit 0 at
 
 ## Routes, cheapest first
 
-- **A ceiling on bakta <=1.11's pyhmmer, as a repodata patch.**
-  `pyhmmer <0.12` on bakta 1.10 and 1.11, which all call `hit.name.decode()`
-  (read at v1.10.0, v1.10.4, v1.11.0 and v1.11.4). With that,
-  linux-aarch64 resolves a bakta that works, with no rebuild. Where it goes is
-  the open question: `bioconda/bioconda-repodata-patches` exists, but its last
-  push was 2021-03-15. Find out from bioconda core whether that is still how
-  they patch, before writing anything.
+- **A ceiling on bakta <=1.11's pyhmmer, as a repodata patch. Chosen
+  2026-12-18**, and drafted above. With it, linux-aarch64 resolves a bakta
+  that works, with no rebuild. It covers 1.8.2 to 1.11.4, the versions that
+  depend on pyhmmer with no ceiling, all of which call `.decode()` on it.
 - **blast 2.17 for linux-aarch64.** This is the real fix, and it gives
   linux-aarch64 the same bakta as everyone else. It is blocked on bioconda's
   CI, not on the recipe, and nothing here can speed up NCBI's build. Watch
   #58217. Do not open a duplicate.
-- **Nothing in `catalogue.py`.** A `pyhmmer <0.12` there would push linux-64
+- **Nothing in `catalogue.py`.** Weighed again 2026-12-18 in an arm-only
+  form: `render_envs` runs on the host, so it could add the ceiling on
+  linux-aarch64 alone. Not done: it would make an environment file depend on
+  the platform for the first time, and it would need a tripwire to come out
+  when blast 2.17 reaches arm, or arm would stay on 1.11.4. Linux arm is
+  unsupported and its warning names bakta, so the wait costs little. A
+  `pyhmmer <0.12` for every platform would push linux-64
   and osx-arm64 down to bakta 1.11.4 too, because bioconda's bakta 1.12.2
   requires `pyhmmer >=0.12.0` (and `blast >=2.17.0`). A floor of
   `bakta>=1.12` would make the environment fail to build on linux-aarch64
@@ -76,7 +172,9 @@ fetches (`software-min` 1.11). Four genomes, `tests/E._faecium`, exit 0 at
 
 ## What is left
 
-- Read the other 1.10.x and 1.11.x tags, if the patch is to name builds
-  rather than a version range.
-- Ask bioconda where repodata patches go now.
-- Nothing has been sent.
+- Send it: fork bioconda-recipes, apply the diff with the day's date as the
+  version, open the PR.
+- After merge: a fresh linux-aarch64 build of the `annotation` environment
+  should resolve pyhmmer 0.11.x. Then delete bakta's `Linux on arm` entry
+  from `KNOWN_BROKEN` in `catalogue.py`, run bakta on arm through the
+  pipeline, and record that in STATUS.md.
