@@ -1,6 +1,8 @@
 # Draft: bakta on linux-aarch64 installs, then crashes on the first genome
 
-**Unsent. Drafted as a PR 2026-12-18, ready to send.** Destination: a PR
+**Sent 2026-12-18 as [bioconda-recipes#73671](https://github.com/bioconda/bioconda-recipes/pull/73671)**,
+from `cmkobel/bioconda-recipes:bakta-pyhmmer-ceiling`, with the text below
+unchanged and the version set to 20261218. Destination: a PR
 against [bioconda/bioconda-recipes](https://github.com/bioconda/bioconda-recipes),
 `recipes/bioconda-repodata-patches/`, from a fork branch. Measured 2026-11-10
 on the laptop, an M1 running Asahi Linux (linux-aarch64, 16 KiB pages).
@@ -172,8 +174,11 @@ fetches (`software-min` 1.11). Four genomes, `tests/E._faecium`, exit 0 at
 
 ## What is left
 
-- Send it: fork bioconda-recipes, apply the diff with the day's date as the
-  version, open the PR.
+- ~~Send it.~~ Sent 2026-12-18, #73671. The fork's `master` holds four
+  commits of its own (the closed gapseq PR #54075), so GitHub's *Sync fork*
+  cannot fast-forward it, and the gh token, which lacks the `workflow` scope,
+  cannot create a branch at bioconda's `master` on it. The branch was pushed
+  over SSH from a shallow, sparse clone instead.
 - After merge: a fresh linux-aarch64 build of the `annotation` environment
   should resolve pyhmmer 0.11.x. Then delete bakta's `Linux on arm` entry
   from `KNOWN_BROKEN` in `catalogue.py`, run bakta on arm through the
