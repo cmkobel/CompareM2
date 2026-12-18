@@ -27,8 +27,8 @@ name: environments
 # gets the newest glibc, which is what caught checkm2 on x86 (STATUS.md). The
 # arm image was still a public preview when this was written
 # (runner-images#14226). Move it by hand. None of this makes arm supported; it
-# is the check that says whether it could be. gtdbtk is the one environment
-# that cannot be built on either arm platform yet — see `gtdbtk-arm`.
+# is the check that says whether it could be. `gtdbtk` runs on all three,
+# macOS included, by switching off the refusal — see the job.
 
 on:
   schedule:
@@ -56,13 +56,6 @@ jobs:
       matrix:
         environment: ${{ fromJSON(needs.list.outputs.names) }}
         runner: [ubuntu-latest, ubuntu-26.04-arm, macos-latest]
-        exclude:
-          # No gtdbtk >=2.7 solves on arm — see `gtdbtk-arm`, which says when
-          # to delete these.
-          - environment: gtdbtk
-            runner: ubuntu-26.04-arm
-          - environment: gtdbtk
-            runner: macos-latest
     defaults:
       run:
         shell: bash -el {0}
@@ -160,7 +153,19 @@ jobs:
     # genomes exactly as the real one does, but only by ANI screen — prodigal,
     # hmmer and pplacer are never reached. How it is built, and what it leaves
     # out, is in tests/environments/gtdb_mock.sh.
-    runs-on: ubuntu-latest
+    #
+    # On all three platforms since GTDB-Tk 2.9.0, which replaced pplacer (a
+    # linux-64-only build) with gPlace and carries Ecogenomics/GTDBTk#723, the
+    # fix for the hang at gene calling under macOS's `spawn`. On macOS
+    # `comparem2` refuses to start, so the run there calls `main()` with that
+    # check switched off and nothing else changed, as arm_probe.sh does.
+    # Passing here does not lift the refusal: the other tools are a separate
+    # question (DECISIONS.md, 2026-11-10).
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [ubuntu-latest, ubuntu-26.04-arm, macos-latest]
     env:
       GTDB_CI_URL: https://github.com/cmkobel/CompareM2/releases/download/ci-data/gtdbtk_r232_ci.tar.gz
       GTDB_CI_MD5: 4f155d4bee65613370b35adbc1637977
@@ -184,7 +189,9 @@ jobs:
         # way its fetch rule stamps it, so the pipeline takes it as fetched.
         run: |
           curl -fsSL -o "$RUNNER_TEMP/gtdb.tar.gz" "$GTDB_CI_URL"
-          echo "$GTDB_CI_MD5  $RUNNER_TEMP/gtdb.tar.gz" | md5sum -c -
+          # Python rather than md5sum, which macOS does not have.
+          python -c 'import hashlib, sys; sys.exit(hashlib.md5(open(sys.argv[1], "rb").read()).hexdigest() != sys.argv[2])' \
+            "$RUNNER_TEMP/gtdb.tar.gz" "$GTDB_CI_MD5"
           mkdir -p "$RUNNER_TEMP/db/gtdb"
           tar -xzf "$RUNNER_TEMP/gtdb.tar.gz" -C "$RUNNER_TEMP/db/gtdb" --strip-components=1
           touch "$RUNNER_TEMP/db/gtdb/.fetched"
@@ -192,6 +199,13 @@ jobs:
       - name: Run GTDB-Tk on the four test genomes
         run: |
           unzip -o -q tests/E._faecium/fna.zip -d tests/E._faecium
+          if [ "$RUNNER_OS" = macOS ]; then
+            comparem2() {
+              python -c 'import sys, comparem2.cli as c
+          c.unsupported_platform = lambda: None
+          sys.exit(c.main(sys.argv[1:]))' "$@"
+            }
+          fi
           comparem2 tests/E._faecium/*.fna --until gtdbtk \
             --databases "$RUNNER_TEMP/db" --output "$RUNNER_TEMP/out" \
             --conda-prefix "$RUNNER_TEMP/envs"
@@ -206,47 +220,3 @@ jobs:
             echo "::group::$f"; cat "$f"; echo "::endgroup::"
           done
 
-  gtdbtk-arm:
-    # A job that fails when it ought to start passing. Every gtdbtk >=2.7 pins
-    # pplacer 1.1.alpha19, which bioconda builds for linux-64 only, so the
-    # environment does not solve on arm and is left out of the arm builds
-    # above. Moving the pin to alpha23 (bioconda-recipes#71426) was declined
-    # on 2026-11-11: GTDB-Tk is replacing pplacer with gPlace
-    # (Ecogenomics/GTDBTk#728), and its maintainer says that release drops the
-    # pplacer dependency and brings linux-aarch64 and osx-arm64 support. This
-    # solves the environment without building it, and fails once the solve
-    # succeeds: the signal to delete this job and the exclusions. Linux arm
-    # then gets the `gtdbtk` job too. macOS does not until a GTDB-Tk release
-    # carries Ecogenomics/GTDBTk#723, without which it hangs at gene calling
-    # under `spawn` — the gPlace release is said to. A solve that fails for any
-    # other reason, such as a gPlace with no build for this platform, fails
-    # this as well, rather than passing as "still blocked".
-    runs-on: ${{ matrix.runner }}
-    strategy:
-      fail-fast: false
-      matrix:
-        runner: [ubuntu-26.04-arm, macos-latest]
-    defaults:
-      run:
-        shell: bash -el {0}
-    steps:
-      - uses: actions/checkout@v4
-
-      - uses: conda-incubator/setup-miniconda@v3
-        with:
-          miniforge-version: latest
-          auto-activate-base: true
-          activate-environment: ""
-
-      - name: gtdbtk must still be blocked on pplacer alpha19, and only on that
-        run: |
-          PYTHONPATH=src python tests/environments/check.py write "$RUNNER_TEMP/envs"
-          status=0
-          conda env create --dry-run --quiet --file "$RUNNER_TEMP/envs/gtdbtk.yaml" \
-            --prefix "$RUNNER_TEMP/env" > "$RUNNER_TEMP/solve.log" 2>&1 || status=$?
-          cat "$RUNNER_TEMP/solve.log"
-          if [ "$status" -eq 0 ]; then
-            echo "::error::gtdbtk now solves on $(uname -sm). Delete this job and the gtdbtk exclusions in build."
-            false
-          fi
-          grep -qE "pplacer.*1\.1\.alpha19" "$RUNNER_TEMP/solve.log"
