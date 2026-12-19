@@ -2,11 +2,11 @@
 channels = ["conda-forge", "bioconda"]
 name = "comparem2"
 # The platforms the pipeline's own environment installs on, which says nothing
-# about the fourteen tools: Snakemake deploys those per rule, and gtdbtk does
-# not install on arm (STATUS.md, *linux-aarch64, end to end*), so arm is still
-# not supported. On macOS `main()` refuses the analysis itself, so osx-arm64
-# buys the unit tests, --dry-run and --report-only. linux-aarch64 ran 389 unit
-# tests and `test-fast` on 2026-11-11; osx-arm64 is solved, not yet installed.
+# about the fourteen tools: Snakemake deploys those per rule. Arm is not
+# supported: on both arm platforms `main()` runs after a warning naming the
+# tools known to fail there (`catalogue.KNOWN_BROKEN`). linux-aarch64 ran 389
+# unit tests and `test-fast` on 2026-11-11; osx-arm64 is solved, not yet
+# installed from this lock.
 platforms = ["linux-64", "linux-aarch64", "osx-arm64"]
 version = "3.6.0"
 
