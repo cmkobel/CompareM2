@@ -5248,6 +5248,17 @@ def test_panaroo_section_reports_overlaps(tmp_path):
     assert "pangenome presence matrix" in body
 
 
+def test_panaroo_overlap_names_wrap_so_the_numbers_stay_in_view(tmp_path):
+    """A pattern naming seven of eight genomes set the column width, and in the
+    example report the share was the column hidden behind the scrollbar."""
+    genomes = ["A", "B", "C"]
+    _write_rtab(tmp_path, genomes, [(True, True, False)] * 3 + [(True,) * 3])
+    body = render_report(CATALOGUE, ["panaroo"], tmp_path, Path("db"),
+                         tuple(genomes)).read_text()
+    assert '<span class="wrapcell">A, B</span>' in body
+    assert '<span class="wrapcell">all genomes</span>' in body
+
+
 def test_panaroo_overlap_table_absence_is_explained(tmp_path):
     """Above the cap the table is dropped, and the report has to say so (#156).
 
@@ -5710,6 +5721,29 @@ def test_prose_is_capped_below_the_column_width(tmp_path):
     # or the smallest text gets the longest lines.
     assert "--measure:40em" in CSS.replace(" ", "")
     assert "max-width: var(--measure)" in CSS.split("p, dl, ul, ol")[1].split("}")[0]
+
+
+def test_tables_use_the_window_before_they_scroll():
+    """The body was a centred 62rem block, so a wide table scrolled inside it
+    with half a wide screen empty either side. Prose has its own measure and
+    figures their drawn width, so the body itself is left-aligned and uncapped.
+    """
+    from comparem2.report import CSS, WIDTH
+    body = CSS.split("\nbody {")[1].split("}")[0]
+    assert "max-width" not in body
+    assert "margin: 0;" in body          # not `0 auto`: centring wastes the left
+    # What still stops at the figure width has to stop at the same one.
+    assert f"--column:{WIDTH / 16:g}rem" in CSS.replace(" ", "")
+
+
+def test_the_contents_line_can_wrap(tmp_path):
+    """Links and separators with no whitespace between them are one word, and
+    at fifteen sections it scrolled the whole page sideways on a phone."""
+    _fixture(tmp_path, ("A",))
+    body = render_report(CATALOGUE, ["seqkit", "mlst"], tmp_path, Path("db"),
+                         ("A",)).read_text()
+    nav = body.split('<nav class="toc">')[1].split("</nav>")[0]
+    assert '<span class="sep">/</span> <a' in nav
 
 
 def test_fallback_row_cap_grows_with_the_genome_set(tmp_path):

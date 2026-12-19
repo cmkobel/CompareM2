@@ -58,11 +58,13 @@ from .mimag import (HIGH_COMPLETENESS, HIGH_CONTAMINATION, MEDIUM_COMPLETENESS,
 from .tools import (Completion, Context, Registry, Scope, Tool, View,
                     completions, counted)
 
-# The content column, in CSS pixels: 62rem of body minus 1.5rem of padding on
-# each side. Figures are drawn in these units and scaled with `max-width`, so
-# one SVG unit is one pixel at full width and a `font-size="12"` in a figure is
-# the same size as 12px of body text. They used to be drawn 720 wide and scaled
-# up by 1.31, which is why their labels came out larger than the prose.
+# The width a figure is drawn at, in CSS pixels, and the width a designed table
+# is meant to fit: what a laptop window leaves after the page's padding. It was
+# the content column until the report stopped centring a 62rem body (see the
+# CSS). Figures carry it as their `width` attribute and only ever scale down,
+# so one SVG unit is one pixel at full size and a `font-size="12"` in a figure
+# is the same size as 12px of body text. They used to be drawn 720 wide and
+# scaled up by 1.31, which is why their labels came out larger than the prose.
 WIDTH = 944
 
 # The light-scheme accent ("Agar" green), as a literal for the places that
@@ -121,18 +123,25 @@ FAVICON = "data:image/svg+xml," + quote(
 
 CSS = """
 :root { --fg:#1a1a1a; --mut:#666; --line:#e3e3e3; --accent:#1d7a3e; --bg:#fff;
-        --tint:#7ccf8f; --measure:40em; }
+        --tint:#7ccf8f; --measure:40em; --column:59rem; }
 @media (prefers-color-scheme: dark) {
   :root { --fg:#e8e8e8; --mut:#9a9a9a; --line:#333; --accent:#6fdc8c; --bg:#161616;
           --tint:#2a8a4a; }
 }
 * { box-sizing: border-box; }
+/* Left-aligned and uncapped, so a wide table uses the window before it
+   scrolls. The body was a centred 62rem block: a table wider than 944px
+   scrolled inside it with half a wide screen empty either side, and the
+   columns it hid were the ones at the right, which in the shared gene content
+   table was the share itself. A scrollbar at the foot of a tall table, hidden
+   until used on macOS, is easy to miss. Prose keeps its own measure below,
+   and figures their drawn width (`WIDTH`), so only tables gain. */
 body { font: 15px/1.6 -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
-       color: var(--fg); background: var(--bg); margin: 0 auto; padding: 3rem 1.5rem;
-       max-width: 62rem; }
+       color: var(--fg); background: var(--bg); margin: 0;
+       padding: 3rem clamp(1.5rem, 5vw, 4rem); }
 
 /* Prose is capped at a readable measure while tables and figures keep the full
-   column. The body used to be a single 62rem block, which set every sentence at
+   width. The body used to be a single 62rem block, which set every sentence at
    a median of 105 characters — around 1.5x the width at which a line is
    comfortable to track back from. Measured in em rather than rem so the cap
    resolves against each element's own size: at a fixed pixel width the .85rem
@@ -162,10 +171,13 @@ code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: .
 
 /* One line per section, so a 13-section document that runs several screens
    deep can be entered anywhere and linked to by section. */
-nav.toc { margin: 0 0 1rem; font-size: .84rem; line-height: 1.9; max-width: none; }
+/* Capped at the figure width rather than the prose measure: it is a row of
+   links, not a paragraph, but across a whole wide screen it is one long line. */
+nav.toc { margin: 0 0 1rem; font-size: .84rem; line-height: 1.9;
+          max-width: var(--column); }
 nav.toc a { color: var(--accent); text-decoration: none; }
 nav.toc a:hover { text-decoration: underline; }
-nav.toc .sep { color: var(--line); margin: 0 .45rem; }
+nav.toc .sep { color: var(--line); margin: 0 .2rem; }
 
 /* Tables size to their contents. At width:100% a four-column table spread its
    values across the full column, which put a genome name and its value 700px
@@ -214,14 +226,14 @@ table.clip td, table.clip th { max-width: 28ch; overflow: hidden;
 .wrapcell { display: inline-block; white-space: normal; max-width: 26rem;
             vertical-align: top; }
 pre { background: color-mix(in srgb, var(--fg) 5%, transparent); padding: .8rem;
-      border-radius: 6px; overflow-x: auto; font-size: .8rem; max-width: 100%; }
+      border-radius: 6px; overflow-x: auto; font-size: .8rem; max-width: var(--column); }
 .missing { color: var(--mut); font-style: italic; }
 svg { max-width: 100%; height: auto; display: block; margin: .2rem 0 .4rem; }
 /* Figures are laid out against measured glyph widths for this stack, so they
    have to be drawn in it — an SVG <text> otherwise falls back to the browser
    default sans and every computed gutter is wrong. */
 svg text { font-family: inherit; }
-footer { margin-top: 4rem; color: var(--mut); font-size: .8rem;
+footer { margin-top: 4rem; color: var(--mut); font-size: .8rem; max-width: var(--column);
          border-top: 1px solid var(--line); padding-top: 1rem; }
 
 /* The explanatory block. Collapsed by default: someone who already knows the
@@ -2147,8 +2159,11 @@ def _section_panaroo(tool: Tool, ctx: Context, workdir: Path) -> str:
             else:
                 label = ", ".join(html.escape(m) for m in members)
             share = 100 * cnt / total
+            # Wrapped, so a pattern of seven names does not push the count
+            # and the share off to the right behind a scrollbar.
             overlap_rows.append([
-                f'<span class="dots">{dots}</span>', label, f"{cnt:,}",
+                f'<span class="dots">{dots}</span>',
+                f'<span class="wrapcell">{label}</span>', f"{cnt:,}",
                 _bar(share, ACCENT, width=60) + f"{share:.1f}%",
             ])
         if rest:
@@ -2906,8 +2921,11 @@ def render_report(registry: Registry, selected: list[str] | None, workdir: Path,
     ]
     if toc:
         parts.append(
+            # A space after each separator, or the links and slashes are one
+            # unbreakable word: 764px of it, which scrolled the whole page
+            # sideways on a phone. No-break before, so a line ends on a slash.
             '<nav class="toc">'
-            + '<span class="sep">/</span>'.join(toc)
+            + '&#160;<span class="sep">/</span> '.join(toc)
             + "</nav>"
         )
     parts += sections
