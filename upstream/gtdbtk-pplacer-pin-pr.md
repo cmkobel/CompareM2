@@ -26,10 +26,9 @@ Drafted 2026-10-12 and checked claim by claim the same day against the runs,
 the pplacer source and the GitHub threads. Every number below is in
 [gtdbtk-pplacer-evidence.md](gtdbtk-pplacer-evidence.md).
 
-A PR rather than an email, decided 2026-10-12: the pin is pchaumeil's own line
-(#61248) in a recipe he and aaronmussig maintain, so a PR goes straight to the
-people who can approve it, and they only have to click. It is worded as a
-request, with an offer to close — what to avoid is a PR merged *around* them.
+A PR, decided 2026-10-12: the pin is a line in the recipe (#61248), and a PR
+is where the recipe's maintainers review a change to it. It is worded as a
+request, with an offer to close.
 
 ## The PR as drafted
 

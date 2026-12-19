@@ -83,8 +83,7 @@ numba and intbitset as well.
 
 ## What is left
 
-- Gerry Tonkin-Hill is the feedstock's sole maintainer, as for #21, and has
-  not been told it is open.
+- The feedstock's maintainer is `gtonkinhill`, as for #21.
 - Build number left at 0 — Carl's call, 2026-10-05. conda-forge's PR template
   asks for "Bumped the build number (if the version is unchanged)"; the PR text
   leaves that box unchecked and offers to bump. Not checked what CI's upload

@@ -4237,16 +4237,13 @@ What was found, so it need not be looked up again:
 
 - **CheckM2 is dormant, not dead.** Last commit 2025-03-20, release 1.1.0,
   55 open issues, most of them TensorFlow/Keras drift. The fix is open as
-  chklovski/CheckM2#164 (2026-10-30), for #97 (2024-02). Only chklovski can
-  merge, release or transfer: wwood's own #138 has waited since 2025-03.
-  chklovski last answered an issue 2026-01-21. His public profiles place him
-  at QUT's Centre for Microbiome Research. PyPI's `checkm2` is 1.0.1 (2023).
-- **CheckM1 is moving.** 82 commits by Parks in November 2026 after two years
-  of almost none, three releases in three days, and 1.3.0 (2026-11-10)
-  replaces pplacer with Chaumeil's gPlace, results identical on 1,128 genomes.
-  Its 2015 reference data will not be updated, by design (Ecogenomics/CheckM#219),
-  and in 2024 Parks called v1 "largely deprecated" and pointed to v2 (#398).
-  Parks and Chaumeil are at Aalborg University.
+  chklovski/CheckM2#164 (2026-10-30), for #97 (2024-02). PyPI's `checkm2` is
+  1.0.1 (2023).
+- **CheckM1 is moving.** 82 commits in November 2026 after two years of
+  almost none, three releases in three days, and 1.3.0 (2026-11-10) replaces
+  pplacer with gPlace, results identical on 1,128 genomes. Its 2015 reference
+  data will not be updated, by design (Ecogenomics/CheckM#219), and in 2024 its
+  maintainer called v1 "largely deprecated" and pointed to v2 (#398).
 - **gPlace bears on the GTDB-Tk blocker.** It reproduces pplacer's placements
   and ships linux-aarch64 wheels, no macOS build yet. GTDB-Tk #728 asks for it.
   If GTDB-Tk adopts it, the pplacer pin stops mattering on Linux arm.
@@ -4258,8 +4255,7 @@ The options weighed, and where each stands:
   The 2026-10-04 rebuild (bioconda-recipes#69888) is *not* precedent for it:
   that changed dependency ranges, not CheckM2's code.
 - **A maintained fork**, as an organisation (`<org>/CheckM2`), pooling fixes
-  with predictions held byte-identical on reference genomes. Ask the authors
-  first: chklovski, wwood, Parks.
+  with predictions held byte-identical on reference genomes.
 - **Rejected: our own channel, or pip from #164's commit.** Both ship code no
   one else has reviewed. pip only spares the hosting.
 - **Rejected: replacing CheckM2 with CheckM1.** Its author says v2 is more
