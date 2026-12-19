@@ -12,6 +12,27 @@ sequencing technology, and produces one portable HTML report comparing them.
     Looking for the original CompareM (AAI and codon usage)? See
     [github.com/donovan-h-parks/CompareM](https://github.com/donovan-h-parks/CompareM).
 
+[![The first screen of a CompareM2 report: the MIMAG quality tier of each of eight Streptococcus genomes, with its 23S, 16S and 5S rRNA genes and tRNA amino acids](assets/report-first-screen.png)](07 an example report.md)
+
+## MIMAG tiers, first
+
+The report opens on the MIMAG quality tier of every genome: high-, medium- or
+low-quality draft under the standard (Bowers et al. 2017), with the reason a
+genome falls short of high quality. It applies the whole standard, not only
+completeness and contamination: CheckM2 supplies those, and Bakta's annotation
+supplies the 23S, 16S and 5S rRNA genes and the tRNAs. The standard's assembly
+condition is not assessed, and the report says so.
+
+To get just that table for a folder of bins:
+
+```bash
+comparem2 bins/*.fa --until mimag
+```
+
+That runs CheckM2 and Bakta and nothing else, so it skips GTDB-Tk's 60.8 GB
+download. It needs CheckM2's database (1.7 GB) and Bakta's, which is
+unmeasured. [Views](20 usage.md#views) has the details.
+
 ## Built for many genomes at once
 
 Fourteen analyses run across the whole set and land in one report. Cost scales
@@ -21,9 +42,8 @@ the design is built on, so a hundred genomes is an ordinary input.
 ## What it does
 
   - **Quality.** Contig lengths, GC and N50 (SeqKit); completeness and
-    contamination (CheckM2); and the MIMAG tier of every genome, which opens
-    the report and reads CheckM2 with Bakta's rRNA and tRNA genes. `--until
-    mimag` gives just that table and skips GTDB-Tk's download
+    contamination (CheckM2); the MIMAG tier of every genome, from those two
+    and Bakta's rRNA and tRNA genes
   - **Taxonomy.** GTDB-Tk against the Genome Taxonomy Database
   - **Annotation.** Bakta
   - **Screening.** Antimicrobial resistance and virulence (AMRFinderPlus),
