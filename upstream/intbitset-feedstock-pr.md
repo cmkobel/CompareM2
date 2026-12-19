@@ -37,18 +37,10 @@ second is about macOS:
   intbitset has no py3.12 build. This is what holds CompareM2's default
   environment at python 3.11.16, on Linux, right now.
 
-The feedstock is stalled rather than hostile: last human merge **2023-09-19**,
-**seven** open autotick-bot PRs (#14–#20), sole maintainer `gtonkinhill` — who
-also wrote panaroo.
-
-**But the maintainer is not absent, only this feedstock is.** Checked
-2026-09-04: his public activity runs to **2026-09-03**, he merged two panaroo
-PRs on 2026-07-02, and he pushed to `bioconda/bioconda-recipes` on 2026-08-23.
-So the three-year feedstock silence is not evidence that a ping will go
-unanswered, and it argues against escalating to `@conda-forge/core` early.
-`.github/CODEOWNERS` is `* @gtonkinhill`, so opening the PR requested his
-review automatically — he has already been notified once, without anyone
-@-mentioning him.
+The feedstock's last human merge was **2023-09-19**, and it has **seven** open
+autotick-bot PRs (#14–#20). Its maintainer is `gtonkinhill`, panaroo's author.
+`.github/CODEOWNERS` is `* @gtonkinhill`, so opening the PR requests the
+maintainer's review automatically.
 
 ## The cause is one missing line, and no rerender will fix it
 

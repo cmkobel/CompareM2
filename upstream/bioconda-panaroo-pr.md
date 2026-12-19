@@ -114,11 +114,9 @@ the `run_prokka` helper then has to `conda install prokka` alongside — which
 still works on Linux and `osx-64`, and which is where that dependency belongs,
 since it is a dependency of one optional entry point rather than of panaroo.
 
-**The line is Gerry Tonkin-Hill's own.** He added `prokka`, with `mash` and
-`intbitset`, in bioconda-recipes#21341 (2020-04-08, panaroo 1.2.0), and the
-recipe lists no `recipe-maintainers` — so a bioconda member could merge this
-without him, and should not. He merged intbitset-feedstock#21 himself on
-2026-09-25, the day he was asked.
+**The line is the panaroo author's own** (`gtonkinhill`): `prokka` was added,
+with `mash` and `intbitset`, in bioconda-recipes#21341 (2020-04-08, panaroo
+1.2.0). The recipe lists no `recipe-maintainers`.
 
 **He agreed, 2026-10-04, by email,** to a pull request that either removes the
 prokka dependency or makes it optional. So either form is approved; the diff
@@ -171,8 +169,7 @@ that the pipeline's numbers reproduce there.
 
 - Sent 2026-10-05 from `cmkobel/bioconda-recipes`, branch `panaroo-drop-prokka`,
   commit `ac02471` on bioconda master `7074fb0`. Next: once CI passes, comment
-  `@BiocondaBot please add label`. The PR does not @-mention Gerry and the
-  recipe lists no maintainers, so GitHub will not notify him.
+  `@BiocondaBot please add label`.
 - Resolved 2026-10-04: the author's approval, by email.
 - Not a blocker: a bakta-annotated arm run, so that gene counts are comparable
   to the Linux reference. bakta runs on arm (STATUS.md, 2026-09-04), but no

@@ -27,8 +27,7 @@ other's write-ups. Two workflow runs, both resumable if useful later:
 - ground truth: `wf_3d31841d-06c`
 - verification + adversarial refute panel: `wf_7cdeacb7-5d0`
 
-Scripts are at
-`/Users/physarum/.claude/projects/-Users-physarum-comparem2-new/a75a872a-f608-47ac-98d0-a11d6b3e59eb/workflows/scripts/`.
+Scripts were in that laptop session's workflow directory, outside git.
 Raw output lives at `thylakoid:/evo/postdoc/cm2-e2e/results_full/`, mirrored
 locally (partial, key files only) at `/tmp/cm2e2e/results_full/`.
 

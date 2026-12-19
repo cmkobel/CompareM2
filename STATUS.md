@@ -2379,10 +2379,10 @@ bioconda change is now the only thing missing. Checked against the published
 build rather than a local channel: panaroo's recipe `run:` list minus
 `prokka`, plus `snp-dists>=1.2.0` and `fasttree>=2.2.0`, solves on `osx-arm64`
 from conda-forge and bioconda alone — **140 packages**, intbitset 4.1.2,
-python 3.13.15. That `prokka` line is Tonkin-Hill's own, added in
+python 3.13.15. That `prokka` line is the panaroo author's own, added in
 bioconda-recipes#21341 (2020-04-08).
 
-**The bioconda one was sent 2026-10-05 — [bioconda-recipes#69901](https://github.com/bioconda/bioconda-recipes/pull/69901)**, after Tonkin-Hill approved
+**The bioconda one was sent 2026-10-05 — [bioconda-recipes#69901](https://github.com/bioconda/bioconda-recipes/pull/69901)**, after the panaroo author approved
 removing the line by email on 2026-10-04. **Merged 2026-10-19 00:33 UTC**, and
 bioconda published `panaroo 1.8.0 pyhdfd78af_1`, without prokka, two minutes
 later. panaroo now installs and runs on `osx-arm64` — and gives a different
