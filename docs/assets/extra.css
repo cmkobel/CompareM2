@@ -99,6 +99,16 @@ a, a code { color: #1d7a3e; }
   height: auto;
 }
 
+/* The report screenshot under the hero. The report's own page is #fff and the
+ * docs' #fcfcfc, so unframed its title read as a heading of this page. The
+ * border is the theme's rule grey. Matched on the file name because the
+ * readthedocs theme has no attr_list to give the image a class. */
+.wy-nav-content img[src$="report-first-screen.png"] {
+  border: 1px solid #e1e4e5;
+  border-radius: 4px;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.06);
+}
+
 /* Footer (overrides/footer.html): one quiet row under the rule, copyright and
  * licence left, the repository right, wrapping onto two lines when narrow.
  * Links are the row's own grey until hovered, then the accent, and do not go
@@ -185,6 +195,10 @@ readthedocs-flyout { display: none !important; }
    * only the hover needs restating, or it would be the light accent. */
   .comparem2-footer { color: #9a9a9a; }
   .wy-nav-content .comparem2-footer a:hover { color: #6fdc8c; }
+
+  /* The screenshot is light, so it stands out here anyway; the border only
+   * needs to stop being a light line on a dark page. */
+  .wy-nav-content img[src$="report-first-screen.png"] { border-color: #333; }
 
   /* Sidebar. Neutral grey rather than the theme's warm #343131, which sits
    * oddly beside a neutral page. */
