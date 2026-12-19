@@ -109,7 +109,7 @@ if at all.
 ```bash
 # what CI installs; no pixi needed
 pip install pytest pytest-asyncio textual "snakemake>=9,<10"
-python -m pytest tests/unit -q              # 442 tests, ~35 s
+python -m pytest tests/unit -q              # 445 tests, ~35 s
 
 pixi install                                # linux; macOS arm64 too, unsupported
 pixi run test-fast                          # 4 genomes, no databases needed
