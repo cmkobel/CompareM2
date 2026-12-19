@@ -81,7 +81,9 @@ longer reachable, and the two agree everywhere except Panaroo and what reads
 its alignment. This run solved Panaroo 1.8.1 where that one had 1.8.0: 1,254
 core genes against 1,252, a core alignment 1,644 columns longer, every SNP
 distance but D39/R6's 2–221 higher, and the same tree topology. The other
-ten tools' sections are identical, the mashtree included.)
+ten tools' sections are identical, the mashtree included. The page was
+rendered over the same run again on 2026-12-19 for a wider layout, which is
+why its header says 3.6.0; no number in it changed.)
 
 The cause is in the model reconstruction and not in the panel, and it is
 specific: four of the eight models cannot take up ammonium. M9's only nitrogen

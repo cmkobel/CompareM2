@@ -4895,3 +4895,36 @@ nothing else**, byte-identical, 40 s on four genomes. The release notes say
 so, and say that moving the install re-runs CarveMe, GTDB-Tk and Panaroo,
 which is not fixed.
 
+## 2026-12-19 — the report is left-aligned, and a table uses the window
+
+The body was a centred 62rem block. Prose already stopped at its own 40em
+measure, and the figures are drawn 944 wide and only scale down, so the cap
+held back tables alone. In the example report four
+of them scrolled at every window size, both skani matrices, snp-dists and
+the shared gene content table, with half a wide screen empty either side.
+The columns a scroll hides are the rightmost, and in the shared gene
+content table that was the share itself. On macOS the scrollbar stays
+hidden until used, at the foot of the table.
+
+Carl raised it from a screenshot; the body is now left-aligned with no
+max-width. Measured in headless Chrome on the example report: at 1280px no
+table scrolls, at 1100 the three 1,010px matrices still do, by 20px. All
+six figures stay 944px at every width.
+
+**Why not keep the centred column and let tables break out of it.** That
+needs `calc(100vw - …)`, and `100vw` counts the vertical scrollbar on Linux
+and Windows, which gives the page itself a horizontal scrollbar. That is the
+bug `_scroll` was added to remove.
+
+**Two things went with it.** The *Present in* column wraps (`.wrapcell`, as
+mlst's alleles do), so a seven-name pattern no longer pushes the numbers off
+to the right; the table is 781px wide where it was 1,017. And the contents
+line can wrap: its links and slashes had no whitespace between them, so it
+was one 764px word and the whole page scrolled sideways on a phone, before
+this change as well as after it. The contents line, footer and `pre` stop at
+the figure width (`--column`, 59rem, which is `WIDTH`).
+
+The example report was re-rendered over the thylakoid run of 2026-12-18,
+from a copy of it. It differs from the checked-in one in the style block,
+the header's version and time, those twelve cells, and the contents line.
+
