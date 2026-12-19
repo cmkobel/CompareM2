@@ -225,8 +225,8 @@ def render(registry: Registry, selected: list[str] | None, workdir: Path,
     # re-run it. With a rule, Snakemake re-ran the download whenever the rule's
     # environment file changed, in the one output directory whose metadata
     # recorded the fetch, so 3.6.0's Python floor in `basic` would have fetched
-    # GTDB's 60.8 GB again there and re-run GTDB-Tk and CheckM2 after it
-    # (DECISIONS.md, 2026-12-18). `cli.py` says "to download" by the same test.
+    # GTDB's 60.8 GB again there and re-run GTDB-Tk after it (DECISIONS.md,
+    # 2026-12-18). `cli.py` says "to download" by the same test.
     pending = [db for db in registry.databases(selected)
                if not db.ready_path(databases).exists()]
     downloads = [db.rule for db in pending]

@@ -315,8 +315,8 @@ something already published. The post-mortems are in
 - **A database that is present gets no download rule.** With one, Snakemake
   re-runs the fetch whenever that rule's environment file changes, in the
   output directory that recorded the fetch. 3.6.0's Python floor in `basic`
-  would have downloaded GTDB's 60.8 GB again there, and re-run GTDB-Tk and
-  CheckM2 after it. The same goes for any later change to `basic` or
+  would have downloaded GTDB's 60.8 GB again there, and re-run GTDB-Tk after
+  it. The same goes for any later change to `basic` or
   `annotation`, which hold the four download rules.
 - **Pin a minimum version for every tool.** An unconstrained bioconda spec lets
   the solver reach back years to satisfy some other package's constraint. Two

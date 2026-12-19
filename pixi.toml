@@ -8,7 +8,7 @@ name = "comparem2"
 # buys the unit tests, --dry-run and --report-only. linux-aarch64 ran 389 unit
 # tests and `test-fast` on 2026-11-11; osx-arm64 is solved, not yet installed.
 platforms = ["linux-64", "linux-aarch64", "osx-arm64"]
-version = "3.5.2"
+version = "3.6.0"
 
 [tasks]
 # The entry point. `pixi run comparem2 <assemblies>...` — see
