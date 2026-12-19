@@ -4928,3 +4928,22 @@ The example report was re-rendered over the thylakoid run of 2026-12-18,
 from a copy of it. It differs from the checked-in one in the style block,
 the header's version and time, those twelve cells, and the contents line.
 
+## 2026-12-19 — 3.6.1 supersedes 3.6.0, rather than moving its tag
+
+The wide report layout (the entry before this one) was merged a few hours
+after 3.6.0 was tagged. Moving `v3.6.0` to include it was considered and
+rejected:
+
+- **Bioconda pins the tag's tarball by sha256.** Its bot had already opened
+  the 3.6.0 update with the hash of the tagged tarball. A moved tag changes
+  the tarball, and that build fails.
+- **The bot watches for new version numbers, not moved tags.** It would
+  never have picked the change up.
+- **Two codebases would both call themselves 3.6.0.** Whoever installed or
+  cloned it in those hours keeps the first, and neither a version string nor
+  a bug report can tell them apart.
+
+So 3.6.1, which is 3.6.0 plus the layout. Bioconda can go from 3.5.2
+straight to 3.6.1; the 3.6.0 update PR could not be closed from this side,
+since a bot's PR there closes only for bioconda members.
+

@@ -504,6 +504,15 @@ unchanged. Called directly, CheckM2 dropped `116_2 duplicate.fna` (`File does
 not exist: …/116_2 duplicate.gff.4`); the pipeline renames it first, so this
 was not the duplicate-pair check.
 
+### The 3.6.1 release check, 2026-12-19
+
+3.6.1 is 3.6.0 plus the report's wide layout, and nothing else that a run
+executes: no command, environment or database changed, so no tool was run
+again. What ran is the report. `render_report` at 3.6.1, over a copy of
+the 2026-12-18 showcase run on thylakoid, gave the checked-in example
+report; against the one rendered before the version bump it differs only
+in the version and the time. 445 unit tests pass on the laptop.
+
 ### The 3.6.0 release check, thylakoid, 2026-12-18
 
 In `/evo/postdoc/cm2-upgrade-3.6.0/`: one checkout, a fresh conda prefix and
