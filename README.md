@@ -24,6 +24,29 @@ technology. It aims to be easy to install, easy to run, and easy to interpret.
 No genomes to hand? `comparem2 --demo` runs six bundled *Enterococcus faecium*
 plasmids and needs no databases.
 
+<p align="center">
+  <a href="https://comparem2.readthedocs.io/en/latest/07%20an%20example%20report/"><img src="docs/assets/report-first-screen.png" alt="The first screen of a CompareM2 report: the MIMAG quality tier of each of eight Streptococcus genomes, with its 23S, 16S and 5S rRNA genes and tRNA amino acids" width="640"></a>
+</p>
+
+## MIMAG tiers, first
+
+The report opens on the MIMAG quality tier of every genome: high-, medium- or
+low-quality draft under the standard (Bowers et al. 2017), with the reason a
+genome falls short of high quality. It applies the whole standard, not only
+completeness and contamination: CheckM2 supplies those, and Bakta's annotation
+supplies the 23S, 16S and 5S rRNA genes and the tRNAs. The standard's assembly
+condition is not assessed, and the report says so.
+
+To get just that table for a folder of bins:
+
+```bash
+comparem2 bins/*.fa --until mimag
+```
+
+That runs CheckM2 and Bakta and nothing else, so it skips GTDB-Tk's 60.8 GB
+download. It needs CheckM2's database (1.7 GB) and Bakta's, which is
+unmeasured.
+
 ## The 14 analyses
 
 | | |
@@ -36,7 +59,9 @@ plasmids and needs no databases.
 | **Pangenome** | Panaroo, snp-dists, FastTree |
 | **Metabolism** | CarveMe (genome-scale metabolic models), biosynthesis (which building blocks each genome can make) |
 
-All fourteen run over the whole set and land in the same report. Cost scales
+All fourteen run over the whole set and land in the same report, under the
+MIMAG table, which is read from CheckM2 and Bakta rather than being a
+fifteenth tool. Cost scales
 close to linearly with the number of assemblies, so a hundred genomes is an
 ordinary input.
 

@@ -21,7 +21,9 @@ the design is built on, so a hundred genomes is an ordinary input.
 ## What it does
 
   - **Quality.** Contig lengths, GC and N50 (SeqKit); completeness and
-    contamination (CheckM2)
+    contamination (CheckM2); and the MIMAG tier of every genome, which opens
+    the report and reads CheckM2 with Bakta's rRNA and tRNA genes. `--until
+    mimag` gives just that table and skips GTDB-Tk's download
   - **Taxonomy.** GTDB-Tk against the Genome Taxonomy Database
   - **Annotation.** Bakta
   - **Screening.** Antimicrobial resistance and virulence (AMRFinderPlus),
