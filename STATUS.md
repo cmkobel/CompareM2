@@ -504,6 +504,49 @@ unchanged. Called directly, CheckM2 dropped `116_2 duplicate.fna` (`File does
 not exist: …/116_2 duplicate.gff.4`); the pipeline renames it first, so this
 was not the duplicate-pair check.
 
+### The 3.6.0 release check, thylakoid, 2026-12-18
+
+In `/evo/postdoc/cm2-upgrade-3.6.0/`: one checkout, a fresh conda prefix and
+a fresh databases root, with GTDB linked in read-only from thylakoid's
+existing databases root (*Where things live on thylakoid*) to spare 60.8 GB. Four *E. faecium* test
+genomes, all fourteen tools, `--cores 20`.
+
+- **v3.5.2 as installed today is broken.** Its `basic` environment solved to
+  `python-1.6-0` with `openssl-4.1.1`, and TreeCluster died with
+  `SyntaxError: invalid syntax`. With `--keep-going` the other tools finished:
+  20 of 22 steps.
+- **Bakta's database download failed once and then worked.** `bakta_db`
+  fetched and checked its 1.34 GB, then failed refreshing its bundled
+  AMRFinderPlus database (`amrfinder_update --force_update`, error code 1).
+  The same command in the same environment, run by hand minutes later:
+  database 2026-10-29.1, exit 0. Re-running v3.5.2 fetched it. Not caused by
+  CompareM2's own AMRFinder fetch, which had finished 80 s before. So one
+  NCBI hiccup in a first run costs Bakta and everything after it, with no
+  retry outside a cluster profile, in 3.5.2 and 3.6.0 alike.
+- **The upgrade, in place**: the same checkout moved to the release branch
+  (`d20ffb0`), `pixi install`, the same `--output`. Dry run, then run: exit 0
+  in 40 s, 14 jobs. **AMRFinder** on four genomes, after one fetch of its
+  database into `<databases>/amrfinder`, because its rule changed. **seqkit,
+  skani, snp-dists, FastTree and TreeCluster**, because `basic` changed: it
+  now has CPython 3.15.3 and OpenSSL 3.6.5. **No database was fetched again,
+  and CarveMe, GTDB-Tk, Panaroo and biosynthesis did not re-run.** A second
+  run: *Nothing to be done*, in 2 s.
+- **Every re-run output is byte-identical to v3.5.2's**: seqkit, skani,
+  snp-dists, FastTree, and AMRFinder for all four genomes. TreeCluster, which
+  3.5.2 could not run, puts all four in one cluster, duplicate pair included.
+- **Control, `master` at `5151dfb`** (the Python floor without the download
+  fix), dry run over the v3.5.2 directory: `download_checkm2` did **not**
+  re-run. See DECISIONS.md, 2026-12-18, for what that does and does not show
+  about GTDB.
+- **The first attempt at the upgrade, from a second checkout, re-ran
+  CarveMe, GTDB-Tk and Panaroo too**, as *"Code has changed since last
+  execution"*. Their commands name the absolute path of CompareM2's own
+  scripts (`carve_scip.py`, `steps.py`) and, for GTDB-Tk and Panaroo, of the
+  Python running CompareM2. So installing CompareM2 anywhere else re-runs
+  them in an existing output directory, biosynthesis and the trees with them.
+  An in-place upgrade does not. A bioconda update keeps the path unless the
+  environment's Python changes minor version. **Not fixed.**
+
 ### The 3.5.2 release check, 2026-10-26
 
 3.5.2 is 3.5.1 plus the ceiling and nothing else: master carried no code
@@ -3398,6 +3441,19 @@ carrying the code this tag ships.
 
 ## Known broken or unfinished
 
+- **3.5.2 as installed since 2026-12-07 cannot run TreeCluster**: `basic`
+  solves to Python 1.6 (*The 3.6.0 release check*). Fixed in `master` since
+  2026-12-09; broken for every fresh 3.5.2 install until 3.6.0 is published.
+- **Moving CompareM2 re-runs CarveMe, GTDB-Tk and Panaroo** in an existing
+  output directory, and biosynthesis, snp-dists and FastTree after them.
+  Their commands name absolute paths into the installed package and the
+  Python running it. Found in the 3.6.0 release check; an in-place upgrade
+  is unaffected. Not fixed.
+- **Bakta's database download has no retry for NCBI**: `bakta_db` refreshes
+  AMRFinderPlus from NCBI after its own download, and that failed once in
+  the 3.6.0 release check and worked on the re-run. Outside a cluster
+  profile nothing retries, so Bakta and everything after it miss that run.
+  Not fixed.
 - ~~**CarveMe does not build from a fresh solve**~~ **Fixed 2026-09-24, and
   shipping in 3.5.1, since 3.5.0 was never published. Still broken in the
   published 3.4.0 until then.** Reconfirmed on a fresh `--setup` of 3.4.0 on

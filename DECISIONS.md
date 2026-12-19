@@ -4834,3 +4834,68 @@ checkm2 alone, and the remaining tools matched thylakoid.
 - **CI.** `demo` runs on macOS now, and the `gtdbtk` job no longer patches
   `main()` there. `arm_probe.sh` runs `main()` unpatched as well.
 
+## 2026-12-18 — a present database gets no download rule
+
+Found while preparing 3.6.0. The Python floor `basic` gained on 2026-12-09
+changed `basic.yaml`, and `download_gtdb` and `download_checkm2` run in
+`basic`. Snakemake re-runs a job whose environment file changed. Its metadata
+for a database's `ready` path lives in the output directory that ran the
+fetch, so upgrading 3.5.2 to 3.6.0 and re-running into that directory would
+have fetched GTDB (60.8 GB) again, then re-run GTDB-Tk on every genome, its
+input being new. Every other output directory would not. Measured on a toy
+workflow of the same shape with Snakemake 9.27.1: the download re-ran with
+*"Software environment definition has changed since last execution"*, and
+everything after it followed.
+
+**For GTDB that is inferred from the toy, not seen.** In the release check
+(STATUS.md) GTDB was linked in rather than fetched, to spare 60.8 GB, so the
+output directory held no record of its fetch. CheckM2's was fetched, and
+`master` without this fix did **not** re-run `download_checkm2`, though
+Snakemake had recorded the same `software_stack_hash` for it as for seqkit,
+which it did re-run. CheckM2's `ready` path is a symlink and GTDB's a plain
+file, as the toy's was. Why the symlink escapes was not traced in
+Snakemake's code.
+
+**`render()` now writes a download rule, and lists it in `localrules`, only
+for a database whose `ready` path is not on disk.** A present database is an
+input nothing produces, as a genome is, so no trigger can reach its fetch. The
+same toy, with the rule left out after the fetch and the environment changed:
+*"Nothing to be done"*. `cli.py` already said "to download" by the same test,
+and the TUI's `present` too.
+
+Why this, and not:
+
+- **`--rerun-triggers` without `software-env`.** It would also stop tools
+  re-running when their environment really changed, which 3.5.1 (scip) and
+  3.5.2 (TensorFlow) relied on.
+- **A guard in the fetch's shell.** Snakemake deletes a job's outputs before
+  re-running it, so the guard would need a second marker, and 3.5.2's
+  databases do not have one.
+- **Release notes telling users to pick a new output directory.** Adding a
+  genome to a finished run is the workflow 3.5.1 made work.
+
+What it gives up: nothing re-fetches a present database. Nothing did before,
+in any output directory but the one that fetched it, so a new database release
+already needed a new `ready` path. That is now true everywhere.
+
+## 2026-12-19 — 3.6.0 ships `master`, not 3.5.2 plus the Python floor
+
+3.5.2 has been broken for fresh installs since 2026-12-07: `basic` solves to
+Python 1.6 and TreeCluster cannot start (STATUS.md, *The 3.6.0 release
+check*). Cut now for that, as 3.5.2 was cut for checkm2.
+
+**From `master`, rather than a 3.5.3 of the floor alone.** `master` had run
+all fourteen tools on thylakoid on 2026-12-18, and every CI job had passed
+on the code #159 merged. A 3.5.3 branch would have needed its own checks, and
+3.6.0 after it anyway. Minor, not patch, because there is new behaviour: the
+MIMAG view, and macOS and Linux arm warned rather than refused.
+
+**The release check found the download re-run first** (DECISIONS.md, the
+entry before this one). Without that fix, the Python floor would have shipped
+a re-download of GTDB's 60.8 GB into some upgraded output directories.
+
+**Upgrading in place re-runs AMRFinder and the five `basic` tools, and
+nothing else**, byte-identical, 40 s on four genomes. The release notes say
+so, and say that moving the install re-runs CarveMe, GTDB-Tk and Panaroo,
+which is not fixed.
+
