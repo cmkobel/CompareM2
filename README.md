@@ -24,9 +24,9 @@ technology. It aims to be easy to install, easy to run, and easy to interpret.
 No genomes to hand? `comparem2 --demo` runs six bundled *Enterococcus faecium*
 plasmids and needs no databases.
 
-<p align="center">
+<table align="center"><tr><td>
   <a href="https://comparem2.readthedocs.io/en/latest/07%20an%20example%20report/"><img src="docs/assets/report-first-screen.png" alt="The first screen of a CompareM2 report: the MIMAG quality tier of each of eight Streptococcus genomes, with its 23S, 16S and 5S rRNA genes and tRNA amino acids" width="640"></a>
-</p>
+</td></tr></table>
 
 ## MIMAG tiers, first
 
