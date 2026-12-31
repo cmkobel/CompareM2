@@ -2,7 +2,7 @@ site_name: CompareM2
 site_description: Documentation for CompareM2, the genomes-to-report pipeline
 # Rendered by overrides/footer.html, which adds the licence and the repository
 # link beside it.
-copyright: © 2019–2026 CompareM2 contributors
+copyright: © 2019–2027 CompareM2 contributors
 nav:
   # The homepage leads with the wordmark instead of an `# CompareM2` heading,
   # so its nav label is set here rather than taken from a first-level heading.
