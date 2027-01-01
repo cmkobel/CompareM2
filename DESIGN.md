@@ -28,7 +28,8 @@ workflow.
 src/comparem2/
   tools.py      the contract: Tool, View, Database, Context, Registry, Scope
   catalogue.py  the fourteen specs — command lines and outputs
-  guidance.py   what each tool does and how to read it, for the report
+  guidance.py   what each tool does and how to read it, for the report, and
+                which files it leaves, for the docs
   snakefile.py  generates the Snakefile and the six env files
   cli.py        arguments, input canonicalisation, hands off to Snakemake
   runner.py     drives Snakemake's API, emits structured events

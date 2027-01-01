@@ -30,9 +30,11 @@ are needed. There is no flag for whether to do that. It always happens, into
   - **RAM.** GTDB-Tk is the peak: about 24 GB, disk cache included, measured
     over nine genomes on 2026-12-28. Seven of them had no close relative in
     GTDB and had to be placed in its tree, which is the expensive case.
-    CompareM2 limits that placement to 16 GB. CompareM2 3.6.1 and earlier set
-    no limit, and with GTDB-Tk 2.9 a bacterium then asks for 304 GB. Without
-    GTDB-Tk, far less.
+    CompareM2 limits that placement to 16 GB. Without GTDB-Tk, far less.
+
+!!! warning "In CompareM2 3.6.1 and earlier, GTDB-Tk can run out of memory"
+    Those versions set no limit, and one unusual bacterium can fail the step for
+    the whole set. [The fix is one option](25 troubleshooting.md#gtdb-tk-runs-out-of-memory).
 
 ## With pixi
 
@@ -326,7 +328,7 @@ jobs starting and finishing as the queue runs them.
 git clone https://github.com/cmkobel/CompareM2.git
 cd CompareM2
 pixi install
-pixi run pytest        # 389 unit tests, no databases and no tools needed
+pixi run pytest        # the unit tests; no databases and no tools needed
 pixi run comparem2 --help
 ```
 

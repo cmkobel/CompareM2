@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
 """Generate the reference pages from the tool specs.
 
-Writes `30 what analyses does it do.md` and `99 citation.md`.
+Writes `22 output files.md`, `30 what analyses does it do.md` and
+`99 citation.md`.
 
-v2 maintained both by hand and both drifted: the citation list kept entries for
+v2 maintained the last two by hand and both drifted: the citation list kept entries for
 dropped tools and missed added ones, and the analyses page documented default
 parameters that no longer matched `config.yaml`. Everything these pages state is
 already declared in `catalogue.py` and `guidance.py`, so they are derived.
@@ -217,6 +218,66 @@ def views_section() -> str:
     return "".join(parts)
 
 
+# --- 22 output files ------------------------------------------------
+
+OUTPUT_HEADER = f"""
+
+# Output files
+
+{GENERATED}
+
+Everything a run writes is under its output directory, `results_comparem2/`
+unless you pass `-o`. The report is the product. The files behind it are here
+for when you want the numbers, a tree or an alignment in another program.
+
+```text
+results_comparem2/
+├── report.html                     the product; self-contained
+├── <tool>/…                        whole-set results
+├── logs/<tool>.log                 one per whole-set step
+├── samples/<name>/<name>.fna       canonical link to your input
+├── samples/<name>/<tool>/…         per-genome results
+├── samples/<name>/logs/<tool>.log  one per per-genome step
+└── .comparem2/
+    ├── Snakefile                   generated from the tool specs
+    ├── envs/                       the six generated conda env files
+    └── gtdbtk_batchfile.tsv        generated input: genome path, genome id
+```
+
+`<name>` is the [sample name](20 usage.md#sample-names), which is the input's
+filename made safe. The tables below list the files worth taking somewhere
+else, not everything a tool leaves in its directory. What the columns mean is
+on [the analyses page](30 what analyses does it do.md).
+
+"""
+
+
+def output_page() -> str:
+    parts = [OUTPUT_HEADER]
+    for scope, title, where in (
+            (Scope.SET, "For the whole set", "Under the output directory:"),
+            (Scope.GENOME, "For each genome", "Under `samples/<name>/`:")):
+        parts.append(f"## {title}\n\n{where}\n\n| File | What is in it |\n|---|---|\n")
+        for tool in CATALOGUE:
+            if tool.scope is not scope:
+                continue
+            for name, text in GUIDANCE[tool.name].files:
+                path = f"{tool.name}/{name.format(sample='<name>')}"
+                parts.append(f"| `{path}` | {text} |\n")
+        parts.append("\n")
+    parts.append(
+        "## Logs\n\n"
+        "A log sits beside the results it describes, so a per-genome tool leaves "
+        "one log per genome rather than one for the run. Database downloads are "
+        "the exception: they log to `<databases>/logs/`, next to the data "
+        "instead of next to the run. [Troubleshooting](25 troubleshooting.md) "
+        "starts from these.\n\n"
+        "The generated `Snakefile` is a normal Snakemake workflow, and you can "
+        "run Snakemake against it directly with any profile you already use.\n"
+    )
+    return "".join(parts)
+
+
 # --- 99 citation ----------------------------------------------------
 
 CITATION_HEADER = f"""
@@ -287,6 +348,7 @@ def citation_page() -> str:
 
 
 PAGES = {
+    "22 output files.md": output_page,
     "30 what analyses does it do.md": analyses_page,
     "99 citation.md": citation_page,
 }

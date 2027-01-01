@@ -4329,6 +4329,8 @@ the PDF needs pandoc and Chrome, neither on the machine this was done on, and
 changing the CSS alone would leave it disagreeing with the PDF it describes.
 Its header comment says so; switch both together.
 
+> **Done 2027-01-01.** The sheet and the PDF are green, rebuilt together.
+
 `docs/assets/example-report.html` was patched again, not re-rendered — the
 method and the counts are in `STATUS.md`.
 
@@ -5027,3 +5029,45 @@ the profile. It does here too, for four rules that never enter the queue.
 
 A retry of Bakta fetches the 1.34 GB again, because `bakta_db` has no way to
 repeat only its last step. GTDB resumes (`curl -C -`).
+
+## 2027-01-01 — the TUI picture is an SVG, and the cheat sheet's recipe names the site
+
+From a review of the documentation. Most of it was facts that had drifted, and
+those are only fixed. Two choices are worth recording.
+
+**`docs/assets/tui.svg` is drawn by the interface itself, not photographed.**
+Textual's `export_screenshot` writes SVG, which is text. So
+`test_public_files_hold_nothing_meant_for_internal` reads it like any other
+file, where it has to skip a PNG, and a diff shows what changed. It is a frame
+of a real run on thylakoid: `cli.main` with `--tui`, and `ComparemTUI.run`
+replaced by `run_test` at 112 by 37. The run was inside `unshare -Urm`, with the
+real directories bind-mounted at `/home/you` and `/srv/comparem2-databases`, so
+the paths on screen are placeholders and nothing was edited
+afterwards except the web-font rules, which were removed. Take the next one the
+same way.
+
+**The print recipe rewrites relative links to the documentation's address.**
+Chrome writes a relative link into a PDF as a `file://` address on the machine
+that printed it, so those links were dead for everyone who was handed the sheet.
+The `sed` is in the header of `docs/assets/cheatsheet-print.css`.
+
+**README.md and `docs/` no longer give a test count.** Three files gave three
+numbers. `CLAUDE.md` keeps the one that is maintained.
+
+## 2027-01-01 — output files are described in `guidance.py`, and troubleshooting is by hand
+
+Nothing in `docs/` named `gtdbtk.summary.tsv` or `quality_report.tsv`.
+
+**`Guidance.files` holds the descriptions, and `docs/22 output files.md` is
+generated from it.** A test requires every output a spec declares to be there,
+so a new tool cannot ship without them. It sits in `guidance.py` and not on the
+`Tool` spec because it is prose about a result, and nothing that builds the
+workflow reads it. The report does not show it. Files that are not declared
+outputs, such as Bakta's GenBank file, are listed only after being seen in a real
+run.
+
+**`docs/25 troubleshooting.md` is written by hand**, and its failures were
+produced on purpose (STATUS.md, *Small sets and one bad genome*). That changed
+the advice. The draft said to look for the first `Error in rule`. Snakemake
+repeats every failure at the end, not in the order they happened, and never lists
+the tools that were only waiting, so the page says to read that list.

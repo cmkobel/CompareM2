@@ -36,6 +36,9 @@ runs on the `*.fna`, `*.fa`, `*.fasta` and `*.fas` files it finds there and
 prints which directory that was. See
 [naming none of them](20 usage.md#naming-none-of-them).
 
+Give it at least two genomes. The trees and the pangenome compare genomes, and
+[fail on one alone](25 troubleshooting.md#one-genome-on-its-own).
+
 Before fetching anything, CompareM2 says what it is about to do and what it
 will cost:
 
@@ -77,4 +80,4 @@ tools over eight genomes, with a walk through what to look at first.
 
 [Installation](10 installation.md) covers databases, the tool environments and
 HPC. [Usage](20 usage.md) covers the full CLI, the TUI and passthrough
-parameters.
+parameters. If a run fails, see [troubleshooting](25 troubleshooting.md).

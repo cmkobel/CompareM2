@@ -63,7 +63,7 @@ it looked.
 | `-o`, `--output` | `results_comparem2` | output directory |
 | `-d`, `--databases` | `~/.comparem2/databases` | where databases live |
 | `-t`, `--cores` | `4` | cores for Snakemake; under a profile, left to the profile unless given |
-| `--profile DIR\|NAME` | `$SNAKEMAKE_PROFILE` | Snakemake profile, for submitting to a cluster queue; `none` runs locally despite the variable |
+| <code>--profile DIR&#124;NAME</code> | `$SNAKEMAKE_PROFILE` | Snakemake profile, for submitting to a cluster queue; `none` runs locally despite the variable |
 | `--until TOOL...` | *(all)* | run only these tools and their dependencies; a view, such as `mimag`, runs the tools it reads |
 | `--set TOOL-FLAG=VALUE` | — | override a tool argument; repeatable |
 | `--tui` | off | interactive keyboard interface |
@@ -179,14 +179,15 @@ specs so they cannot drift from what actually runs.
 comparem2 *.fna --tui
 ```
 
-![The CompareM2 TUI: the tool table on the left, the run log on the right](assets/tui.png)
+![The CompareM2 TUI: the tool table on the left, the run log on the right](assets/tui.svg)
 
 The header names the genomes the run is over, then where output, databases and
 tool environments are going and where each of those paths came from: `default`,
 an environment variable, a flag. The tool table is on the left, the run log on
-the right, and the footer carries the keys. Above, a run of mashtree has just finished and three more
-tools are starting; `carveme` is under the cursor and `bakta` is marked `▨`
-because something selected needs it.
+the right, and the footer carries the keys. Above, four tools were selected and
+all but `amrfinder`, under the cursor, have finished. `bakta` is marked `▨`
+because `amrfinder` needs it, and so are the two databases those tools read, one
+of which this run downloaded.
 
 It is a keyboard interface over the same run, showing per-tool progress, the
 download size before anything is fetched, and failures as they happen. It
@@ -293,7 +294,7 @@ gets this far; it is refused before anything runs.
 ```
 output    /faststorage/project/x/run/results_comparem2  given
 databases /faststorage/project/x/comparem2_databases    $COMPAREM2_DATABASES
-tool envs /home/carl/.comparem2/envs                    default
+tool envs /home/you/.comparem2/envs                     default
 execution local                                         default
 ```
 
@@ -556,7 +557,7 @@ worth being told about.
 Five things it is careful about:
 
 - **It runs on a partial run.** `--keep-going` salvaging twelve tools out of
-  thirteen still produces a report, and the hook still fires. This is what
+  fourteen still produces a report, and the hook still fires. This is what
   `comparem2 … && mail …` cannot express, because the run exits nonzero.
 - **It does not run when no report was written.** A run that produced nothing
   writes nothing, and the hook stays silent rather than mailing whatever an
@@ -612,24 +613,6 @@ tarball instead of fetching 60.8 GB again.
 
 ## Output layout
 
-```
-results_comparem2/
-├── report.html                     the product; self-contained
-├── <tool>/…                        whole-set results
-├── logs/<tool>.log                 one per whole-set step
-├── samples/<name>/<name>.fna       canonical link to your input
-├── samples/<name>/<tool>/…         per-genome results
-├── samples/<name>/logs/<tool>.log  one per per-genome step
-└── .comparem2/
-    ├── Snakefile                   generated from the tool specs
-    ├── envs/                       the six generated conda env files
-    └── gtdbtk_batchfile.tsv        generated input: genome path, genome id
-```
-
-A log sits beside the results it describes, so a per-genome tool leaves one log
-per genome rather than one for the run. Database downloads are the exception:
-they log to `<databases>/logs/`, next to the data instead of next to the run.
-
-The generated `Snakefile` is a normal Snakemake workflow. If something fails,
-that file plus the matching log is where to look, and you can run Snakemake
-against it directly with any profile you already use.
+`report.html` is at the top of the output directory, whole-set results are
+under `<tool>/`, and per-genome results are under `samples/<name>/<tool>/`.
+[Output files](22 output files.md) lists the files and what is in each.

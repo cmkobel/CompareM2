@@ -2655,6 +2655,19 @@ def test_guidance_is_complete_and_attributed():
             assert citation.text, name
 
 
+def test_every_declared_output_is_described():
+    """docs/22 output files.md is generated from `Guidance.files`, so an output
+    missing there is a result the documentation never mentions."""
+    for tool in CATALOGUE:
+        ctx = Context(Path("out"), Path("db"), 4, SAMPLES,
+                      sample="{sample}" if tool.scope is Scope.GENOME else None)
+        home = ctx.out(tool.name)
+        declared = {str(p.relative_to(home)) for p in tool.outputs(ctx)}
+        described = dict(GUIDANCE[tool.name].files)
+        assert declared <= set(described), (tool.name, declared - set(described))
+        assert all(described.values()), tool.name
+
+
 def test_guidance_carries_no_markup():
     """Guidance is escaped on render, so it must not contain pre-escaped HTML.
 

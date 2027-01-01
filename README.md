@@ -44,8 +44,8 @@ comparem2 bins/*.fa --until mimag
 ```
 
 That runs CheckM2 and Bakta and nothing else, so it skips GTDB-Tk's 60.8 GB
-download. It needs CheckM2's database (1.7 GB) and Bakta's, which is
-unmeasured.
+download. It needs CheckM2's database (1.7 GB) and Bakta's light one (1.3 GB,
+by Bakta's own documentation).
 
 ## The 14 analyses
 
@@ -109,7 +109,7 @@ if at all.
 ```bash
 # what CI installs; no pixi needed
 pip install pytest pytest-asyncio textual "snakemake>=9,<10"
-python -m pytest tests/unit -q              # 445 tests, ~35 s
+python -m pytest tests/unit -q              # under a minute
 
 pixi install                                # linux; macOS arm64 too, unsupported
 pixi run test-fast                          # 4 genomes, no databases needed
@@ -133,4 +133,5 @@ section lists them for the run you did.
 - **Design**: [`DESIGN.md`](DESIGN.md). What CompareM2 is and why it is shaped this way.
 - **Decision log**: [`DECISIONS.md`](DECISIONS.md). How it got here, including what was reversed and what went wrong.
 - **Status**: [`STATUS.md`](STATUS.md). What has actually been run.
+- **Troubleshooting**: [when a run fails](https://comparem2.readthedocs.io/en/latest/25%20troubleshooting/)
 - **Issues**: [github.com/cmkobel/CompareM2/issues](https://github.com/cmkobel/CompareM2/issues)

@@ -7,7 +7,31 @@ need editing because a tool was verified again.
 Last updated **2026-11-09**. The tool numbers are from runs on thylakoid; the
 pre-tag checks for v3.1.0 are from the laptop and say so. The *mimag* section
 below was added 2026-12-14 and extended 2026-12-18, and *GTDB-Tk places
-genomes* on 2026-12-28.
+genomes* on 2026-12-28. *Small sets and one bad genome* was added 2027-01-01.
+
+## Small sets and one bad genome, executed 2027-01-01 on thylakoid
+
+For `docs/25 troubleshooting.md`. The working tree of this branch, fresh
+environments, 24 cores, the databases already on disk except AMRFinder's. All 14
+tools with `--keep-going`, on *E. faecium* genomes from `tests/`:
+
+| genomes | exit | wall | result |
+| --- | --- | --- | --- |
+| 1 (116_2) | **1** | 253 s, builds and AMRFinder's database included | Mashtree and Panaroo fail; TreeCluster, snp-dists and FastTree never start; nine tools finish |
+| 2 (and E8202) | 0 | 173 s | 20 of 20 steps, all 14 tools |
+| 3 (and SRR24) | 0 | 232 s | 25 of 25 steps, all 14 tools |
+
+With one genome, quicktree says `Cannot build a tree with a single sequence`.
+Panaroo takes its one GFF3 for a file listing others, and stops on `Invalid file
+extension! ()`.
+
+**An empty FASTA beside two good ones**, `--until seqkit bakta panaroo skani
+snp-dists`: exit 1 with and without `--keep-going`. Bakta fails on it, Panaroo
+and snp-dists never start for any genome, and skani leaves the genome out of its
+matrix without an error. Bakta's table in the report keeps its row, with dashes.
+
+**Upgrading 3.5.2 from bioconda gave 3.6.1** with `conda update -c conda-forge -c
+bioconda comparem2` and with `pixi global update comparem2` (pixi 0.87.0).
 
 ## GTDB-Tk places genomes, executed 2026-12-28 on thylakoid
 
@@ -3504,6 +3528,13 @@ carrying the code this tag ships.
 
 ## Known broken or unfinished
 
+- **The TUI can show a failed step as done**, when Snakemake still has other
+  work to start: the row reads `done` and the count of failures is missing. The
+  exit code is right. Reproduced 2027-01-01 with real Snakemake, not fixed:
+  [#168](https://github.com/cmkobel/CompareM2/issues/168).
+- **One genome on its own always exits 1**, because Mashtree and Panaroo need
+  two (*Small sets and one bad genome*). Documented, and nothing refuses or
+  skips them.
 - **GTDB-Tk fails on any set with a novel bacterium**, on a machine with less
   than about 304 GB, in 3.6.1 and earlier with GTDB-Tk 2.9 installed. **Fixed
   2026-12-28, unreleased** (*GTDB-Tk places genomes*). Until then,
