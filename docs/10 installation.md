@@ -27,9 +27,12 @@ are needed. There is no flag for whether to do that. It always happens, into
     run to completion (2026-09-04).
   - **Disk.** 1.4 GB of tool environments, plus databases (see below). GTDB-Tk
     alone is 60.8 GB to download and about 101 GB unpacked.
-  - **RAM.** GTDB-Tk's classify step is the peak; its own paper reports under
-    55 GB for GTDB-Tk 2's divide-and-conquer placement. Without GTDB-Tk, far
-    less.
+  - **RAM.** GTDB-Tk is the peak: about 24 GB, disk cache included, measured
+    over nine genomes on 2026-12-28. Seven of them had no close relative in
+    GTDB and had to be placed in its tree, which is the expensive case.
+    CompareM2 limits that placement to 16 GB. CompareM2 3.6.1 and earlier set
+    no limit, and with GTDB-Tk 2.9 a bacterium then asks for 304 GB. Without
+    GTDB-Tk, far less.
 
 ## With pixi
 
@@ -181,7 +184,7 @@ to download: amrfinder (1 of unknown size) -> /home/you/.comparem2/databases
 ### The two choices behind those numbers
 
 GTDB is 97% of the download, and its release matters as much as its size.
-GTDB-Tk 2.7 accepts only r232 and refuses r226, which is also why the figure is
+GTDB-Tk accepts only r232 since 2.7 and refuses r226, which is also why the figure is
 60.8 GB and no longer the 141.4 GB it was until r232 replaced FastANI's
 reference genomes with skani sketches. It stays in the default path because it
 is the authoritative answer to "what is this genome", but if you do not need
@@ -255,9 +258,10 @@ set-resources:
     `runtime: 60` parses to `Resource("runtime", 1)`, while `runtime: "12h"`
     parses to 720.
 
-Those numbers are starting points and not measurements. GTDB-Tk's follows the
-GTDB-Tk 2 paper's under-55 GB figure for divide-and-conquer placement, with
-headroom; nothing else here has been measured on a cluster at all. Run
+Those numbers are starting points. GTDB-Tk's leaves room above the 24 GB it
+peaked at on a workstation, disk cache included, with its placement limited to
+16 GB; if you raise that limit with `--set gtdbtk--gplace_max_memory=64G`,
+raise `mem_mb` above it too. Nothing here has been measured on a cluster. Run
 `sacct -o JobName,MaxRSS,Elapsed -j <jobid>` afterwards and correct them.
 `MaxRSS` is the number that decides whether the next run is killed.
 

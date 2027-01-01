@@ -32,7 +32,7 @@ was that layer's kind of bug.
 `gtdbtk` checks the one database tool CI can run: `--until gtdbtk` against a
 40 MB trimmed GTDB package that `gtdb_mock.sh` builds, which classifies the
 four test genomes exactly as the real 60.8 GB one does — by ANI screen only,
-so prodigal, hmmer and pplacer are never reached.
+so prodigal, hmmer and gPlace are never reached.
 
     PYTHONPATH=src python tests/environments/check.py list
     PYTHONPATH=src python tests/environments/check.py write <dir>
@@ -233,7 +233,7 @@ def gtdbtk(out: Path) -> int:
     """`--until gtdbtk` against the trimmed package gave the measured answer.
 
     Only the ANI-screen path: every genome here is classified by skani, so
-    GTDB-Tk skips identify and align and the package has no pplacer trees.
+    GTDB-Tk skips identify and align and the package has no placement trees.
     """
     failed = []
 

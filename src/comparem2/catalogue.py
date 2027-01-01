@@ -117,11 +117,13 @@ ANNOTATION_ENV = (
 )
 
 # Alone because it is the most heavily pinned thing in the catalogue —
-# pplacer, prodigal, hmmer, skani — and the one whose database is 60.8 GB.
+# gPlace, prodigal, hmmer, skani — and the one whose database is 60.8 GB.
 GTDBTK_ENV = (
     # 2.7+ is required by the database: only it accepts r232, and an older
-    # build installs cleanly and then refuses the data.
-    "bioconda::gtdbtk>=2.7",
+    # build installs cleanly and then refuses the data. 2.9+ is required by the
+    # rule, which passes `--gplace_max_memory`: 2.7 and 2.8 place with pplacer
+    # and stop on an argument they do not know.
+    "bioconda::gtdbtk>=2.9",
 )
 
 # Carries `biosynthesis` too, which reads CarveMe's model with ReFramed —
@@ -361,8 +363,7 @@ gtdbtk = Tool(
     name="gtdbtk",
     summary="Taxonomic assignment against the GTDB reference tree.",
     scope=Scope.SET,
-    # Pinned because the database is: only 2.7+ accepts r232, and the URL above
-    # is r232. An older build would install cleanly and refuse the data.
+    # Pinned because the database is, and because of `params`: see GTDBTK_ENV.
     conda=GTDBTK_ENV,
     environment="gtdbtk",
     # Each genome lives in its own directory once inputs are canonicalised, so
@@ -428,6 +429,18 @@ gtdbtk = Tool(
     # and the tool would have used whatever GTDBTK_DATA_PATH happened to hold,
     # or failed. Found 2026-09-02 while wiring up the downloads.
     env=lambda c: [("GTDBTK_DATA_PATH", str(c.databases / "gtdb"))],
+    # Without this, one genome the ANI screen does not settle costs the whole
+    # set its taxonomy. GTDB-Tk 2.9 places bacteria in the full tree, gPlace
+    # wants 303.7 GiB for it, and on a 125 GB machine the kernel refuses and
+    # classify_wf exits 1. Given a limit, gPlace places the tree in tiles, with
+    # the same result: over seven novel genomes on thylakoid, 2026-12-28, the
+    # summary and both trees are byte-identical at 16, 32 and 64 GB.
+    #
+    # 16, because more buys nothing. The ANI screen and the alignment need
+    # about 16 GB before placement starts, so less would not fit a smaller
+    # machine, and 16 was no slower than 32 or 64 (STATUS.md, *GTDB-Tk places
+    # genomes*). `--set gtdbtk--gplace_max_memory=64G` overrides it.
+    params=(("--gplace_max_memory", "16G"),),
     database=GTDB_DB,
     threads=16,
 )

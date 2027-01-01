@@ -4947,3 +4947,83 @@ So 3.6.1, which is 3.6.0 plus the layout. Bioconda can go from 3.5.2
 straight to 3.6.1; the 3.6.0 update PR could not be closed from this side,
 since a bot's PR there closes only for bioconda members.
 
+## 2026-12-28 — GTDB-Tk's placement is limited to 16 GB, and 2.9 is the floor
+
+The placement run that *no ceiling below gPlace* (2026-12-10) owed. No
+CompareM2 run had placed a genome before: every test genome was settled by the
+ANI screen. As the rule stood, seven genomes with no species in R232 took the
+whole job down. gPlace asked for 303.7 GiB for the bacterial tree, the kernel
+of a 125 GB machine refused, and `classify_wf` exited 1, so the genomes the ANI
+screen had already named lost their names too (STATUS.md, *GTDB-Tk places
+genomes*).
+
+**The rule passes `--gplace_max_memory 16G`, as a `params` default**, so
+`--set gtdbtk--gplace_max_memory=64G` replaces it. The plan's candidate was
+56G, just under the documentation's SLURM example. Measurement chose lower.
+The summary and both trees are byte-identical at 16, 32 and 64 GB, 16 was no
+slower with 6 queries or with 500, and GTDB-Tk needs about 16 GB for its ANI
+screen and its alignment before placement starts. So a higher limit costs a
+smaller machine the run and buys nobody anything.
+
+**The floor moves to `gtdbtk>=2.9` in the same change, because the flag needs
+it.** An environment is addressed by its spec. With the spec unchanged, an
+upgraded install would reuse the 2.7.2 or 2.8.0 it already has, which stop on
+an argument they do not know.
+
+Rejected:
+
+- **A limit worked out from the machine.** It would put the machine in the
+  command line, so the same run on two nodes would have two commands and
+  re-run. More memory changes neither the answer nor the time.
+- **`mem_mb` on the rule.** It would override what a site's profile says for
+  gtdbtk, as a per-rule `retries:` would have (2026-10-09). With the limit in
+  place, the documented 64,000 MB is ample. No cluster run has checked it.
+
+## 2026-12-28 — the install path leaves the shell text
+
+Found by the 3.6.0 release check: the same output directory, asked for by a
+CompareM2 installed somewhere else, re-ran CarveMe, GTDB-Tk and Panaroo as
+*"Code has changed since last execution"*, and biosynthesis, snp-dists and
+FastTree after them. Four rules run our own code by absolute path, and
+Snakemake's `code` trigger compares the shell text. A new environment for each
+release is an ordinary way to install, so this is not a rare case.
+
+**The Snakefile now defines `COMPAREM2_PYTHON` and `COMPAREM2_DIR` at the top,
+and the rules say `{COMPAREM2_PYTHON:q}` and `{COMPAREM2_DIR:q}/steps.py`.**
+Snakemake compares `rule.shellcmd`, which is the text before substitution. The
+command that runs is unchanged. `snakefile._word` does it to any argument that
+is our interpreter or lies in our package, so `catalogue.py` still names real
+paths and no tool is special.
+
+**It costs one more re-run of those tools, on the first upgrade**, since their
+text changes this once. GTDB-Tk's changes in the same release anyway, with the
+memory limit above, and that is why the two ship together.
+
+What it gives up: a new version of `carve_scip.py` or `biosynthesis.py` no
+longer re-runs by the accident of living at a new path. It never did after an
+in-place upgrade. A change to one that should reach old results has to change
+the command as well.
+
+Rejected:
+
+- **Copying the scripts into `<output>/.comparem2/`.** The interpreter's path
+  would still be in the text.
+- **Environment variables.** They would have to survive every executor, and a
+  Snakefile variable is defined wherever the Snakefile is read.
+- **Dropping `code` from the triggers.** Rejected on 2026-10-12, for the same
+  reason: real fixes would stop reaching old results.
+
+## 2026-12-28 — a failed download is tried twice more
+
+`bakta_db` ends by refreshing its AMRFinderPlus data from NCBI. In the 3.6.0
+release check that step failed after 1.34 GB had been fetched and checked, and
+worked by hand minutes later. Nothing tried again, so Bakta and everything that
+reads it were lost to that run.
+
+**The four download rules carry `retries: 2`.** The decision of 2026-10-09
+stands for the tools: locally, a tool's failure is its input's. A download's is
+mostly a server's. The objection to a per-rule `retries:` was that it overrides
+the profile. It does here too, for four rules that never enter the queue.
+
+A retry of Bakta fetches the 1.34 GB again, because `bakta_db` has no way to
+repeat only its last step. GTDB resumes (`curl -C -`).

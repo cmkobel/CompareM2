@@ -1,6 +1,15 @@
 # GTDB-Tk 2.9.0: a full-run comparison before the pipeline relies on it
 
-2026-12-10. **A plan, nothing here has been run yet.**
+2026-12-10. A plan, partly carried out.
+
+**Outcome so far, 2026-12-28.** Run 2 is done on thylakoid, except 2d:
+STATUS.md, *GTDB-Tk places genomes*. The rule failed without a memory limit
+and works with one, and the limit is 16 GB and not the 56 suggested below
+(DECISIONS.md, 2026-12-28). Its genomes are not from run 1c, which has not been
+run: they are species described after R232, chosen by screening them against
+R232 with skani. **Still not run: Run 1** (agreement with 2.7.2 and 2.8.0 on
+234 genomes), **2d** (under SLURM) and **Run 3**, though the eight showcase
+genomes have been through 2.9.0 on thylakoid (STATUS.md, 2026-12-18).
 
 ## Why now
 

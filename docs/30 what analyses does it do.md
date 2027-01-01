@@ -142,13 +142,17 @@ checkm2 predict --threads 8 --database_path ~/.comparem2/databases/checkm2/check
 
 Gives each assembly a seven-rank name, domain down to species, by placing it in the GTDB reference tree and comparing it to the nearest reference genome. The useful question it answers is how far down the ranks that name can actually be trusted.
 
-**How it works.** Marker genes (120 bacterial, 122 archaeal) are extracted and aligned, and the genome is placed with pplacer into a backbone tree and then a class-level subtree; disagreement resolves to the lowest common ancestor. ANI to a species representative decides the species, and relative evolutionary divergence decides the ranks above it.
+**How it works.** Marker genes (120 bacterial, 122 archaeal) are extracted and aligned, and the genome is placed in the reference tree of its domain. ANI to a species representative decides the species, and relative evolutionary divergence decides the ranks above it. A genome whose ANI already settles the species is named from that and not placed at all. The papers describe placement with pplacer, for bacteria into a backbone tree and then a class-level subtree; by its release notes, GTDB-Tk has since 2.9.0 used gPlace and the full bacterial tree.
 
 Runs once over the whole set · 16 threads · database `gtdb` (60.8 GB) · **its own conda environment**, `gtdbtk`
 
 ```
-gtdbtk classify_wf --cpus 16 --batchfile results_comparem2/.comparem2/gtdbtk_batchfile.tsv --out_dir results_comparem2/gtdbtk
+gtdbtk classify_wf --cpus 16 --batchfile results_comparem2/.comparem2/gtdbtk_batchfile.tsv --out_dir results_comparem2/gtdbtk --gplace_max_memory 16G
 ```
+
+| Parameter | Default |
+|---|---|
+| `--set gtdbtk--gplace_max_memory=…` | `16G` |
 
 **Reading the output**
 

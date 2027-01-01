@@ -1,6 +1,6 @@
 # Draft: bakta on linux-aarch64 installs, then crashes on the first genome
 
-**Sent 2026-12-18 as [bioconda-recipes#73671](https://github.com/bioconda/bioconda-recipes/pull/73671)**,
+**Sent 2026-12-18 as [bioconda-recipes#73671](https://github.com/bioconda/bioconda-recipes/pull/73671), merged 2026-12-25**,
 from `cmkobel/bioconda-recipes:bakta-pyhmmer-ceiling`, with the text below
 unchanged and the version set to 20261218. Destination: a PR
 against [bioconda/bioconda-recipes](https://github.com/bioconda/bioconda-recipes),

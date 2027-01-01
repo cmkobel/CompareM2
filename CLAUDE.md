@@ -159,7 +159,7 @@ move.
 
 ### Testing
 
-`tests/unit/test_v3.py`, 445 tests, ~35 s. This is the primary instrument: the
+`tests/unit/test_v3.py`, 449 tests, ~37 s. This is the primary instrument: the
 codebase is a generator, and a wrong wildcard produces a Snakefile that parses
 cleanly and builds the wrong DAG, which an end-to-end run catches slowly if at
 all. CI (`.github/workflows/unit.yaml`) runs it on 3.11–3.13 without pixi.
@@ -187,7 +187,7 @@ find nothing to do. Its `gtdbtk` job runs, on all three runners, `--until gtdbtk
 trimmed GTDB that `tests/environments/gtdb_mock.sh` builds, published as the
 `ci-data` release asset; `check.py gtdbtk` requires the four test genomes to
 come out as the real 60.8 GB package classifies them. That covers the ANI
-screen only — prodigal, hmmer and pplacer are never reached. Those two jobs
+screen only — prodigal, hmmer and gPlace are never reached. Those two jobs
 are the only CI that runs the generated rules. For a machine CI cannot stand in
 for — macOS on the laptop, Linux at 16 KiB pages — `tests/environments/arm_probe.sh`
 runs the pipeline whole, with `--keep-going`, and sets its numbers beside
