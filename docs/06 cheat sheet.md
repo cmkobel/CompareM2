@@ -1,7 +1,9 @@
 # CompareM2 cheat sheet
 
-Linux only. `cm2` is an alias for `comparem2` everywhere. In a git checkout or
-pixi workspace, read every command below as `pixi run comparem2 …`.
+Supported on Linux on x86-64. On arm, Linux or macOS, it runs with a warning
+naming the tools known to fail there. `cm2` is an alias for `comparem2`
+everywhere. In a git checkout or pixi workspace, read every command below as
+`pixi run comparem2 …`.
 
 ## 1. Point at the genomes
 
@@ -110,4 +112,5 @@ max_clade --threshold 0.05`; `skani -c 70`. Every tool's full command line is in
 specs so it cannot drift from what runs.
 
 The full CLI, the TUI, cluster profiles and what to do after a run is killed are
-in [usage](20 usage.md).
+in [usage](20 usage.md). When a tool fails, see
+[troubleshooting](25 troubleshooting.md).

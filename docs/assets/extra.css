@@ -147,6 +147,19 @@ a, a code { color: #1d7a3e; }
  * A local build never has it. */
 readthedocs-flyout { display: none !important; }
 
+/* Tables wrap. The theme sets `nowrap` on every cell inside its scrolling
+ * wrapper, which cut the options table in usage off at the right edge, with no
+ * sign that there was more. The first column is the exception: it holds flags
+ * and tool names, and the theme lets code break at a hyphen, so `--output`
+ * came out as `--` and `output`. A table that still does not fit scrolls. */
+.wy-table-responsive table td,
+.wy-table-responsive table th {
+  white-space: normal;
+}
+.wy-table-responsive table td:first-child code {
+  white-space: nowrap;
+}
+
 /* Dark mode, following the reader's system setting. The readthedocs theme has
  * none and no toggle, so this is every colour theme.css and theme_extra.css set
  * on something the docs actually use, re-stated for dark — there is no

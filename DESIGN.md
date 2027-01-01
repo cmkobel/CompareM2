@@ -28,7 +28,8 @@ workflow.
 src/comparem2/
   tools.py      the contract: Tool, View, Database, Context, Registry, Scope
   catalogue.py  the fourteen specs — command lines and outputs
-  guidance.py   what each tool does and how to read it, for the report
+  guidance.py   what each tool does and how to read it, for the report, and
+                which files it leaves, for the docs
   snakefile.py  generates the Snakefile and the six env files
   cli.py        arguments, input canonicalisation, hands off to Snakemake
   runner.py     drives Snakemake's API, emits structured events
@@ -156,7 +157,9 @@ that is hours of work triggered by a four-line file.
 
 **The step runs through an absolute `sys.executable`.** Under a conda
 deployment the rule's environment holds the tool, not CompareM2, so a bare
-`python -m comparem2.steps` would find the wrong interpreter.
+`python -m comparem2.steps` would find the wrong interpreter. The path is a
+variable the Snakefile defines, not part of the rule's text: see *No rule's
+shell text says where CompareM2 is installed*, below.
 
 `Tool.pre` and `Tool.post` are not a licence for shell work: a tool needing
 several steps is a tool whose spec is lying about what it does, and a test
@@ -381,6 +384,18 @@ something already published. The post-mortems are in
   3.5.0 was published. The same holds for any one tool's command, which is
   fine when the change is meant to reach old results and a cost when it is
   cosmetic. A test spells the two lines out.
+- **No rule's shell text says where CompareM2 is installed.** Four rules run
+  our own scripts by absolute path, and with that path in the text, the same
+  version in a new environment re-ran CarveMe, GTDB-Tk and Panaroo in every
+  existing output directory. `snakefile._word` writes our interpreter and
+  package directory as Snakefile variables, which Snakemake compares unfilled.
+  So a changed wrapper script does not re-run anything by itself: if it should
+  reach old results, change the command too.
+- **GTDB-Tk's placement has a memory limit.** Without `--gplace_max_memory`,
+  one bacterium the ANI screen does not settle asks for 304 GB, and its failure
+  costs every genome in the set its name. The limit changes neither the result
+  nor the time. It needs GTDB-Tk 2.9, so the flag and the floor in
+  `GTDBTK_ENV` move together.
 - **A view is not a tool, and iterating the registry yields tools only.** A
   view generates no rule and has no environment, so the counts (fourteen
   tools, eighteen rules, six environments) do not move when one is added, and

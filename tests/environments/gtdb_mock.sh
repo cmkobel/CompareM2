@@ -6,14 +6,14 @@
 # What it keeps, and why that is enough: the four E. faecium test genomes are
 # all classified by GTDB-Tk's ANI screen, and when every genome is, classify_wf
 # skips identify and align ("Identify and Align steps will be skipped.") and
-# never reaches pplacer. So `msa/`, `pplacer/` and `split/` (14 GB) are left
+# never reaches placement. So `msa/`, `pplacer/` and `split/` (14 GB) are left
 # out, and the 80 GB skani database is replaced by one sketched from five
 # GTDB r232 species representatives. Everything else is copied from the real
 # package unchanged, ~157 MB, mostly the marker HMMs.
 #
 # What that means for the job: it covers installing GTDB-Tk, the reference
 # version check, the skani screen, the summaries, and the pipeline's own rule
-# around them. It does not cover prodigal, hmmer or pplacer. A genome that
+# around them. It does not cover prodigal, hmmer or gPlace. A genome that
 # skani cannot place would make GTDB-Tk look for the files left out.
 #
 # Built on thylakoid on 2026-10-27, from the r232 package fetched 2026-09-02,

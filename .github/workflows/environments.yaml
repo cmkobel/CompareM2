@@ -151,7 +151,7 @@ jobs:
     # GTDB-Tk through the pipeline, against a trimmed reference package: 40 MB
     # instead of 60.8 GB. It holds five species, so it classifies the four test
     # genomes exactly as the real one does, but only by ANI screen — prodigal,
-    # hmmer and pplacer are never reached. How it is built, and what it leaves
+    # hmmer and gPlace are never reached. How it is built, and what it leaves
     # out, is in tests/environments/gtdb_mock.sh.
     #
     # On all three platforms since GTDB-Tk 2.9.0, which replaced pplacer (a

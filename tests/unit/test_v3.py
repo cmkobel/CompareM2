@@ -935,11 +935,29 @@ def test_gtdbtk_merges_its_two_domain_summaries(tmp_path):
     # that needs the package importable, which under pixi means a relative
     # PYTHONPATH that does not survive a rule's working directory. A real run
     # died here with ModuleNotFoundError after a 60.8 GB download.
-    assert step.startswith(sys.executable)
+    # Both are variables the Snakefile defines, so that where CompareM2 is
+    # installed stays out of the shell text (`install_paths`).
+    assert step.startswith("{COMPAREM2_PYTHON:q} {COMPAREM2_DIR:q}/steps.py merge-tsv")
     assert " -m " not in step
     from comparem2 import steps as steps_mod
-    assert steps_mod.__file__ in step
+    assert f"\nCOMPAREM2_PYTHON = {sys.executable!r}\n" in text
+    assert f"\nCOMPAREM2_DIR = {str(Path(steps_mod.__file__).parent)!r}\n" in text
     assert Path(steps_mod.__file__).is_absolute()
+
+
+def test_gtdbtk_limits_its_placement_and_requires_a_version_that_can():
+    """Unlimited, GTDB-Tk 2.9 asks for 304 GB to place one bacterium, and the
+    whole set loses its taxonomy (thylakoid, 2026-12-28). The flag and the floor
+    go together: an environment built for 3.6.1 may hold 2.7 or 2.8, which stop
+    on the argument, and only a changed spec makes Snakemake build another."""
+    text = render(CATALOGUE, ["gtdbtk"], Path("/r"), Path("/d"), SAMPLES)
+    assert " --gplace_max_memory 16G\n" in text
+    assert "bioconda::gtdbtk>=2.9" in render_envs(CATALOGUE, ["gtdbtk"])["gtdbtk.yaml"]
+
+    # And a user with more memory, or less, can say so.
+    text = render(CATALOGUE, ["gtdbtk"], Path("/r"), Path("/d"), SAMPLES,
+                  overrides=parse_overrides(["gtdbtk--gplace_max_memory=64G"]))
+    assert " --gplace_max_memory 64G\n" in text and "16G" not in text
 
 
 def test_merge_tsv_keeps_one_header_and_tolerates_a_missing_domain(tmp_path):
@@ -1829,6 +1847,122 @@ def test_every_rule_opens_with_the_two_lines_3_4_0_wrote():
     assert text.count(opening) == rules == 18
 
 
+def _shell_blocks(text):
+    return re.findall(r'    shell:\n        """\n(.*?)        """', text, re.S)
+
+
+def test_no_rule_names_where_comparem2_is_installed():
+    """Snakemake re-runs a job whose shell text changed, and CarveMe, GTDB-Tk,
+    Panaroo and biosynthesis ran our own scripts by absolute path. So the same
+    version installed into a new environment re-ran all four, and what reads
+    them, in every existing output directory (release check, 2026-12-18)."""
+    from comparem2.snakefile import install_paths
+
+    blocks = _shell_blocks(render(CATALOGUE, None, Path("/r"), Path("/d"), SAMPLES))
+    assert len(blocks) == 18
+    for path in install_paths().values():
+        assert not any(path in block for block in blocks), path
+    # Four rules run our code: gtdbtk and panaroo around the tool, carveme and
+    # biosynthesis as the tool.
+    assert sum("{COMPAREM2_DIR:q}/" in block for block in blocks) == 4
+
+
+def _snakemake(snakefile, workdir, *args):
+    run = subprocess.run(
+        [sys.executable, "-m", "snakemake", "-s", str(snakefile), "-d", str(workdir),
+         "--cores", "1", *args], capture_output=True, text=True)
+    return run.returncode, run.stdout + run.stderr
+
+
+def test_a_moved_install_re_runs_nothing(monkeypatch, tmp_path):
+    """The same run, finished, then asked for again by a CompareM2 that lives
+    somewhere else, run by a Python that does too. Real Snakemake both times,
+    and both homes have a space in them, which is what `:q` is for."""
+    pytest.importorskip("snakemake")
+    import shutil
+    from comparem2 import snakefile as snakefile_mod
+    from comparem2 import steps
+
+    tool = Tool(
+        name="probe", summary="A probe.", scope=Scope.SET, conda=("x>=1",), environment="basic",
+        pre=lambda c: [[sys.executable, steps.__file__, "remove", str(c.out("probe", "old"))]],
+        command=lambda c: ["touch", str(c.out("probe", "new"))],
+        outputs=lambda c: [c.out("probe", "new")])
+    workdir = tmp_path / "out"
+    (workdir / "samples" / "A").mkdir(parents=True)
+    (workdir / "samples" / "A" / "A.fna").write_text(">c\nACGT\n")
+    (workdir / "probe").mkdir()
+    (workdir / "probe" / "old").touch()
+
+    python, package = sys.executable, Path(steps.__file__).parent
+
+    def installed_at(home):
+        home.mkdir()
+        shutil.copy(package / "steps.py", home / "steps.py")
+        (home / "python").symlink_to(python)
+        monkeypatch.setattr(steps, "__file__", str(home / "steps.py"))
+        monkeypatch.setattr(snakefile_mod, "__file__", str(home / "snakefile.py"))
+        with monkeypatch.context() as m:
+            m.setattr(sys, "executable", str(home / "python"))
+            made = snakefile_mod.prepare(Registry([tool]), None, workdir,
+                                         tmp_path / "db", ("A",))
+        assert str(home) in made.read_text()
+        return made
+
+    code, out = _snakemake(installed_at(tmp_path / "first home"), workdir)
+    assert code == 0, out[-2000:]
+    assert (workdir / "probe" / "new").exists()
+    assert not (workdir / "probe" / "old").exists(), "our own step did not run"
+
+    code, out = _snakemake(installed_at(tmp_path / "second home"), workdir)
+    assert code == 0 and "Nothing to be done" in out, out[-2000:]
+
+
+def test_a_failed_download_is_tried_again(tmp_path):
+    """`bakta_db` fetched 1.34 GB and then failed on its last step, a refresh
+    from NCBI, and nothing tried again: Bakta and all that reads it were lost
+    to one bad moment (release check, 2026-12-18). Real Snakemake, over a fetch
+    that fails the first time it is called."""
+    pytest.importorskip("snakemake")
+    from comparem2.snakefile import DOWNLOAD_RETRIES, prepare
+    from comparem2.tools import Database
+
+    calls = tmp_path / "calls"
+
+    def fetch(fails):
+        script = (f"import pathlib, sys; c = pathlib.Path({str(calls)!r}); "
+                  "n = len(c.read_text()) if c.exists() else 0; "
+                  f"c.write_text('x' * (n + 1)); sys.exit(n < {fails})")
+        return lambda db: [["mkdir", "-p", str(db / "probe")],
+                           [sys.executable, "-c", script],
+                           ["touch", str(db / "probe" / ".fetched")]]
+
+    def attempt(name, fails):
+        calls.unlink(missing_ok=True)
+        workdir = tmp_path / name
+        (workdir / "samples" / "A").mkdir(parents=True)
+        (workdir / "samples" / "A" / "A.fna").write_text(">c\nACGT\n")
+        tool = Tool(
+            name="probe", summary="A probe.", scope=Scope.SET, conda=("x>=1",), environment="basic",
+            database=Database(name="probe", url="x", fetch=fetch(fails),
+                              conda=("x>=1",), environment="basic"),
+            command=lambda c: ["touch", str(c.out("probe", "new"))],
+            outputs=lambda c: [c.out("probe", "new")])
+        made = prepare(Registry([tool]), None, workdir, workdir / "db", ("A",))
+        code, out = _snakemake(made, workdir)
+        return code, out, (workdir / "probe" / "new").exists(), len(calls.read_text())
+
+    code, out, ran, tries = attempt("hiccup", 1)
+    assert (code, ran, tries) == (0, True, 2), out[-2000:]
+    # And it does give up, rather than fetch 60.8 GB for ever.
+    code, out, ran, tries = attempt("down", 99)
+    assert code != 0 and not ran and tries == DOWNLOAD_RETRIES + 1, out[-2000:]
+
+    # Downloads only: a tool that fails locally has failed on its input.
+    for rule in render(CATALOGUE, None, Path("/r"), Path("/d"), SAMPLES).split("\nrule ")[1:]:
+        assert ("    retries: " in rule) == rule.startswith("download_"), rule
+
+
 @pytest.mark.parametrize("name", ["a b", "a'b", 'a"b', "a$b", "a{b}", "a\\b", "a(b)",
                                   "a,b", "a+b=c", "a:b", "a@b%c"])
 def test_an_output_path_a_tool_cannot_take_is_refused(tmp_path, name):
@@ -2519,6 +2653,19 @@ def test_guidance_is_complete_and_attributed():
         for citation in (entry.citation, *entry.also):
             assert citation.doi and "/" in citation.doi, (name, citation.doi)
             assert citation.text, name
+
+
+def test_every_declared_output_is_described():
+    """docs/22 output files.md is generated from `Guidance.files`, so an output
+    missing there is a result the documentation never mentions."""
+    for tool in CATALOGUE:
+        ctx = Context(Path("out"), Path("db"), 4, SAMPLES,
+                      sample="{sample}" if tool.scope is Scope.GENOME else None)
+        home = ctx.out(tool.name)
+        declared = {str(p.relative_to(home)) for p in tool.outputs(ctx)}
+        described = dict(GUIDANCE[tool.name].files)
+        assert declared <= set(described), (tool.name, declared - set(described))
+        assert all(described.values()), tool.name
 
 
 def test_guidance_carries_no_markup():

@@ -55,6 +55,12 @@ class Guidance:
     # Underlying methods that deserve credit in their own right: the algorithm
     # a wrapper wraps, the database a classifier classifies against.
     also: tuple[Citation, ...] = field(default_factory=tuple)
+    # The files worth taking somewhere else, as (name, what is in it), relative
+    # to the tool's own directory; `{sample}` is the genome's name. Every output
+    # the spec declares has to be here, and a test says so. The rest are files
+    # the tool writes anyway, each seen in a real run rather than taken from its
+    # manual. Read by docs/generate.py, and not shown in the report.
+    files: tuple[tuple[str, str], ...] = ()
 
 
 # --- Papers ---------------------------------------------------------
@@ -213,6 +219,11 @@ GUIDANCE: dict[str, Guidance] = {
              "prompt to check for a plasmid, phage or contaminant. It is not evidence "
              "of one."),
         ),
+        files=(
+            ("contigs.tsv",
+             "One row per contig: name, length in bases, GC in percent. No "
+             "header row."),
+        ),
         caveats=(
             "A contiguous assembly is not a complete or uncontaminated one: completeness "
             "and contamination come from CheckM2 and identity from GTDB-Tk, not from here.",
@@ -262,6 +273,11 @@ GUIDANCE: dict[str, Guidance] = {
              "error was 6.4±4.5 against CheckM1's 19.7±12.1, and on curated complete "
              "endosymbionts CheckM2 averaged 71% completeness where CheckM1 gave 39%."),
         ),
+        files=(
+            ("quality_report.tsv",
+             "One row per genome: completeness, contamination, and statistics "
+             "such as N50, genome size and coding density."),
+        ),
         caveats=(
             "Contamination is a predicted percentage, not a diagnosis: with no taxonomic "
             "step, CheckM2 cannot say which contigs are foreign or where they came from.",
@@ -282,10 +298,13 @@ GUIDANCE: dict[str, Guidance] = {
               "genome. The useful question it answers is how far down the ranks that name "
               "can actually be trusted.",
         method="Marker genes (120 bacterial, 122 archaeal) are extracted and aligned, and "
-               "the genome is placed with pplacer into a backbone tree and then a "
-               "class-level subtree; disagreement resolves to the lowest common ancestor. "
-               "ANI to a species representative decides the species, and relative "
-               "evolutionary divergence decides the ranks above it.",
+               "the genome is placed in the reference tree of its domain. ANI to a species "
+               "representative decides the species, and relative evolutionary divergence "
+               "decides the ranks above it. A genome whose ANI already settles the species "
+               "is named from that and not placed at all. The papers describe placement "
+               "with pplacer, for bacteria into a backbone tree and then a class-level "
+               "subtree; by its release notes, GTDB-Tk has since 2.9.0 used gPlace and the "
+               "full bacterial tree.",
         reading=(
             ("classification",
              "An empty rank (a bare `s__` at the end) means GTDB-Tk would not commit "
@@ -313,6 +332,16 @@ GUIDANCE: dict[str, Guidance] = {
              "missing markers (fragmented, contaminated, or genuinely divergent) and a "
              "correspondingly weaker placement. No paper gives a cut-off, so read it "
              "comparatively and next to your CheckM2 completeness."),
+        ),
+        files=(
+            ("gtdbtk.summary.tsv",
+             "One row per genome, bacteria and archaea in one table: the "
+             "classification, the closest reference and its ANI, and how the "
+             "name was reached."),
+            ("classify/gtdbtk.bac120.classify.tree",
+             "The bacterial reference tree with your genomes in it, as Newick; "
+             "`ar53` in the name for archaea. Written only when a genome had "
+             "to be placed, so a set that ANI settles has none."),
         ),
         caveats=(
             "The species line is pragmatic, not biological: GTDB found no genetic "
@@ -366,6 +395,25 @@ GUIDANCE: dict[str, Guidance] = {
              "The functional annotation, which is the part the paper actually benchmarks: "
              "the fraction of CDS left as 'hypothetical protein', and the COG, EC and GO "
              "assignments. Those are in the Bakta output files."),
+        ),
+        files=(
+            ("{sample}.gff3",
+             "The annotation, with the contig sequences at the end. Panaroo "
+             "reads this one."),
+            ("{sample}.faa",
+             "The predicted proteins. AMRFinderPlus and CarveMe read this one."),
+            ("{sample}.gbff",
+             "The annotation as GenBank; `.embl` beside it is the same as "
+             "EMBL."),
+            ("{sample}.tsv",
+             "One row per feature: position, locus tag, gene, product and "
+             "database cross-references."),
+            ("{sample}.ffn",
+             "The nucleotide sequences of the features."),
+            ("{sample}.fna",
+             "The contigs under the names Bakta gives them, `contig_1` and so "
+             "on, which the other Bakta files use. Your own names are in the "
+             "input file."),
         ),
         caveats=(
             "This run uses Bakta's light database and the paper characterises only the full "
@@ -427,6 +475,11 @@ GUIDANCE: dict[str, Guidance] = {
              "length. A PARTIALP hit at 51% coverage is a fragment just above the 50% floor, "
              "not a demonstrated functional gene."),
         ),
+        files=(
+            ("amrfinder.tsv",
+             "One row per hit: element, class, method, coverage and identity. "
+             "The protein ids are Bakta's locus tags."),
+        ),
         caveats=(
             "A hit is a gene, not a phenotype. The authors state the mission is to identify "
             "proteins with the capacity to contribute to resistance, and that the phenotype "
@@ -484,6 +537,11 @@ GUIDANCE: dict[str, Guidance] = {
              "incomplete\" assembly, so check contiguity before concluding a genome is "
              "untypeable. Any missing or inexact locus normally means no ST."),
         ),
+        files=(
+            ("mlst.tsv",
+             "One row per genome: path, scheme, sequence type, then one column "
+             "per allele. No header row."),
+        ),
         caveats=(
             "An ST is meaningless without its scheme. A scheme is an arbitrary grouping of "
             "loci chosen for a purpose, with no limit on how many exist, so STs must never "
@@ -529,6 +587,10 @@ GUIDANCE: dict[str, Guidance] = {
             ("The leftmost node",
              "A drawing convention, not an inferred ancestor: neighbour-joining output is "
              "unrooted. Do not read 'earliest-branching' off the left edge."),
+        ),
+        files=(
+            ("mashtree.newick",
+             "The tree, with Mash distances as branch lengths."),
         ),
         caveats=(
             "This is not a phylogeny and the authors say so: Katz et al. write \"Although "
@@ -581,6 +643,11 @@ GUIDANCE: dict[str, Guidance] = {
              "that drawing; they are not independent evidence about it. A leaf left in the "
              "default colour means its name did not match a row here: a naming mismatch, "
              "not a biological result."),
+        ),
+        files=(
+            ("treecluster.tsv",
+             "One row per genome: its name and cluster number, where -1 is a "
+             "genome on its own."),
         ),
         caveats=(
             "The 0.05 threshold is in the branch-length units of the tree it was handed, "
@@ -646,6 +713,15 @@ GUIDANCE: dict[str, Guidance] = {
              "other. skani emits an ANI once this reaches only about 15%, so a high "
              "identity over a low aligned fraction can be a shared plasmid, prophage or "
              "conserved core rather than whole-genome relatedness."),
+        ),
+        files=(
+            ("ani.tsv",
+             "Every pair's ANI in percent, as a square matrix. The first line "
+             "is the number of genomes, each row starts with a path, and the "
+             "columns are in the same order as the rows."),
+            ("ani.tsv.af",
+             "The aligned fraction in percent, in the same layout. It is not "
+             "symmetric."),
         ),
         caveats=(
             "Neither matrix is a phylogeny and neither resolves anything below species "
@@ -721,6 +797,27 @@ GUIDANCE: dict[str, Guidance] = {
              "The interesting row. Check whether those genomes are also neighbours in the "
              "tree; if they are not, suspect horizontal transfer or a shared mobile element."),
         ),
+        files=(
+            ("gene_presence_absence.Rtab",
+             "Gene clusters by genome, as 1 and 0."),
+            ("gene_presence_absence.csv",
+             "The same clusters with their annotation, and each genome's locus "
+             "tags in place of the 1."),
+            ("gene_presence_absence_roary.csv",
+             "The same again in Roary's column layout, for tools that read "
+             "Roary's output."),
+            ("core_gene_alignment_filtered.aln",
+             "The concatenated core gene alignment without the genes Panaroo "
+             "flags as unreliable. snp-dists and FastTree read this one."),
+            ("core_gene_alignment.aln",
+             "The core gene alignment before that filter."),
+            ("pan_genome_reference.fa",
+             "A nucleotide sequence for most gene clusters, named by cluster."),
+            ("summary_statistics.txt",
+             "How many clusters are core, soft core, shell and cloud."),
+            ("final_graph.gml",
+             "The pangenome graph."),
+        ),
         caveats=(
             "`--clean-mode strict` recursively deletes poorly supported nodes, and the paper "
             "states this \"can occasionally lead to rare plasmids being removed\", so an "
@@ -775,6 +872,11 @@ GUIDANCE: dict[str, Guidance] = {
              "this particular sample set. The Panaroo paper shows how far that can move: on "
              "the same Klebsiella pneumoniae genomes Panaroo called 3,372 core genes where "
              "Roary called 1,800. Read these counts together with the partition table."),
+        ),
+        files=(
+            ("snp-dists.tsv",
+             "Every pair's SNP count, as a square matrix with the names in the "
+             "first row and column."),
         ),
         caveats=(
             "Raw counts with no evolutionary model: no correction for "
@@ -837,6 +939,11 @@ GUIDANCE: dict[str, Guidance] = {
              "likelihood. If you need direction, include an outgroup."),
             ("No scale bar and no node labels in the figure",
              "For exact branch lengths or support values, open the newick file."),
+        ),
+        files=(
+            ("fasttree.newick",
+             "The core-genome tree, with a support value at each internal "
+             "node."),
         ),
         caveats=(
             "Skipping ML SPR moves costs accuracy: the paper's own benchmark puts FastTree "
@@ -919,6 +1026,13 @@ GUIDANCE: dict[str, Guidance] = {
              "comparison and as FBA starting points; do not report a growth rate, auxotrophy "
              "or cross-feeding interaction without first checking the model grows on a "
              "defined medium."),
+        ),
+        files=(
+            ("{sample}.xml",
+             "The metabolic model, as SBML."),
+            ("{sample}.tsv",
+             "The protein matches to BiGG genes that the model was scored "
+             "from, as DIAMOND's table. No header row."),
         ),
         caveats=(
             "The authors call these drafts themselves: models \"should still be considered "
@@ -1053,6 +1167,14 @@ GUIDANCE: dict[str, Guidance] = {
              "program had no solution to report, which is a different thing from a "
              "growth rate of zero, and on the complete medium it means the model "
              "cannot be solved at all."),
+        ),
+        files=(
+            ("{sample}.tsv",
+             "One row per compound: whether the genome can make it, and what "
+             "would unblock it if not."),
+            ("{sample}.media.tsv",
+             "One row per growth medium: how many of its compounds the model "
+             "can take up, and the growth it allows."),
         ),
         caveats=(
             "This is a property of the draft model, not of the organism. The CarveMe "

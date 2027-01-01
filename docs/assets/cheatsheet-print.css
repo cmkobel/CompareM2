@@ -1,18 +1,23 @@
 /* Print styling for CHEATSHEET.da.pdf. Not used by the docs site; mkdocs loads
-   assets/extra.css only, and the accent colours here were taken from it. They
-   are still the blue of before 2026-11-11, when extra.css went "Agar" green
-   (#1d7a3e, darker #155e2f): the PDF was not rebuilt then, and this file
-   matches the PDF. Switch them together, with the commands below.
+   assets/extra.css only, and the accent colours here are its "Agar" green
+   (#1d7a3e, darker #155e2f). Change them together, and rebuild the PDF with the
+   commands below.
 
    The PDF is regenerated from the repository root with:
 
      pandoc "docs/06 cheat sheet da.md" -f markdown -t html5 -s \
        -V pagetitle="Snydeark til CompareM2" \
        --css docs/assets/cheatsheet-print.css --embed-resources \
-       -o /tmp/cheatsheet-da.html
+     | sed -e 's#href="\([0-9][^"]*\)\.md"#href="SITE/\1/"#g' \
+           -e 's#href="assets/#href="SITE/assets/#g' \
+           -e 's#SITE#https://comparem2.readthedocs.io/en/latest#g' \
+       > /tmp/cheatsheet-da.html
      "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" \
        --headless --disable-gpu --no-pdf-header-footer \
        --print-to-pdf=docs/assets/CHEATSHEET.da.pdf file:///tmp/cheatsheet-da.html
+
+   The `sed` is because Chrome writes a relative link into the PDF as a file://
+   address on the machine that printed it.
 
    Chrome because there is no TeX on the machine the docs are written on, and
    its print path is the one that honours @page. Two A4 pages at these sizes;
@@ -36,15 +41,15 @@ body {
 
 h1 {
   font-size: 19pt;
-  color: #24578f;
+  color: #155e2f;
   margin: 0 0 0.5em 0;
   padding-bottom: 0.25em;
-  border-bottom: 2px solid #2980b9;
+  border-bottom: 2px solid #1d7a3e;
 }
 
 h2 {
   font-size: 12.5pt;
-  color: #2b6cb0;
+  color: #1d7a3e;
   margin: 1.5em 0 0.4em 0;
   /* A heading alone at the foot of a page, with its block over the fold, is
      the one layout failure that matters on a reference sheet. */
@@ -66,7 +71,7 @@ pre {
   font-size: 8pt;
   line-height: 1.35;
   background: #f6f7f9;
-  border-left: 3px solid #2980b9;
+  border-left: 3px solid #1d7a3e;
   padding: 0.6em 0.8em;
   margin: 0.6em 0;
   border-radius: 0 3px 3px 0;
@@ -83,7 +88,7 @@ pre code {
   font-size: inherit;
 }
 
-a { color: #2b6cb0; text-decoration: none; }
+a { color: #1d7a3e; text-decoration: none; }
 
 hr {
   border: none;

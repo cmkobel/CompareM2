@@ -6,7 +6,85 @@ need editing because a tool was verified again.
 
 Last updated **2026-11-09**. The tool numbers are from runs on thylakoid; the
 pre-tag checks for v3.1.0 are from the laptop and say so. The *mimag* section
-below was added 2026-12-14 and extended 2026-12-18.
+below was added 2026-12-14 and extended 2026-12-18, and *GTDB-Tk places
+genomes* on 2026-12-28. *Small sets and one bad genome* was added 2027-01-01.
+
+## Small sets and one bad genome, executed 2027-01-01 on thylakoid
+
+For `docs/25 troubleshooting.md`. The working tree of this branch, fresh
+environments, 24 cores, the databases already on disk except AMRFinder's. All 14
+tools with `--keep-going`, on *E. faecium* genomes from `tests/`:
+
+| genomes | exit | wall | result |
+| --- | --- | --- | --- |
+| 1 (116_2) | **1** | 253 s, builds and AMRFinder's database included | Mashtree and Panaroo fail; TreeCluster, snp-dists and FastTree never start; nine tools finish |
+| 2 (and E8202) | 0 | 173 s | 20 of 20 steps, all 14 tools |
+| 3 (and SRR24) | 0 | 232 s | 25 of 25 steps, all 14 tools |
+
+With one genome, quicktree says `Cannot build a tree with a single sequence`.
+Panaroo takes its one GFF3 for a file listing others, and stops on `Invalid file
+extension! ()`.
+
+**An empty FASTA beside two good ones**, `--until seqkit bakta panaroo skani
+snp-dists`: exit 1 with and without `--keep-going`. Bakta fails on it, Panaroo
+and snp-dists never start for any genome, and skani leaves the genome out of its
+matrix without an error. Bakta's table in the report keeps its row, with dashes.
+
+**Upgrading 3.5.2 from bioconda gave 3.6.1** with `conda update -c conda-forge -c
+bioconda comparem2` and with `pixi global update comparem2` (pixi 0.87.0).
+
+## GTDB-Tk places genomes, executed 2026-12-28 on thylakoid
+
+The first placement through the rule, on any version. GTDB-Tk 2.9.0 with
+gPlace 0.1.2, the full R232 package, 16 threads, in
+`/evo/postdoc/cm2-gplace`, each run in a cgroup limited to 100 GB with no swap.
+**The changes here are on a branch and unreleased. 3.6.1 fails as the first
+row does.**
+
+The input was the *E. faecium* duplicate pair and seven RefSeq genomes
+released after R232, six bacteria and one archaeon. They were picked by a
+skani search against R232's own sketches: five had no hit, and the other two
+had best hits of 85.1% and 92.9% ANI.
+
+| `--gplace_max_memory` | exit | bacterial placement | whole run | cgroup peak, disk cache included |
+| --- | --- | --- | --- | --- |
+| none, the rule in 3.6.1 | **1** | stopped after 9 s | 225 s | 32.1 GB |
+| 64G | 0 | 183 s | 399 s | 69.4 GB |
+| 32G | 0 | 162 s | 382 s | 41.4 GB |
+| 16G | 0 | 151 s | 361 s | 24.3 GB |
+
+- **Without a limit** gPlace warned of *"estimated peak memory (303.7 GiB)"*,
+  then died on `OSError: [Errno 12] Cannot allocate memory`. The archaeon had
+  been placed by then, in 10 s, but no summary was written, so the pair the
+  ANI screen had named was lost too. The kernel refused the allocation up
+  front and nothing was OOM-killed. On a node with more memory than the job is
+  allowed, the allocation may succeed and the job be killed later: inferred,
+  not run.
+- **The three limits give the same answer**: `gtdbtk.summary.tsv` and both
+  classify trees are byte-identical.
+- **500 queries**, every 379th R232 bacterial reference put through
+  `gplace place` directly: 207 s at 16G, 217 s at 32G, 227 s at 64G. `gplace
+  compare` finds all values identical for all 500.
+- **The ANI screen and the alignment set the floor**: 16 GB of anonymous
+  memory before placement starts, whatever the limit.
+- **NCBI's lineages agree** with all seven down to order, once GTDB's names are
+  allowed for (Rhizobiales is NCBI's Hyphomicrobiales). At family and genus
+  they differ for three that NCBI files under families GTDB does not use.
+
+**With `16G` as the rule's default**, a fresh environment and no flags: nine
+genomes classified, exit 0, the table byte-identical to the 64G run's. The same
+command again: *Nothing to be done*. A tenth genome added to the finished run:
+exit 0, its own row added and the other nine unchanged. That is the case that
+asked for 132 GB and failed on 2026-10-12.
+
+**And a moved install re-runs nothing.** Four *E. faecium* through Bakta,
+CarveMe, biosynthesis, GTDB-Tk, Panaroo, snp-dists and FastTree, 17 jobs, exit
+0. Then the same output directory from a second checkout with its own Python:
+*Nothing to be done*. In 3.6.1 that re-ran all but Bakta. The duplicate pair is
+at 0 SNPs, with identical biosynthesis tables.
+
+**Not run:** any of this under SLURM, agreement with 2.7.2 or 2.8.0 on genomes
+both have placed, and placement on arm.
 
 ## The mimag view, executed 2026-12-14 on thylakoid
 
@@ -3450,19 +3528,31 @@ carrying the code this tag ships.
 
 ## Known broken or unfinished
 
-- **3.5.2 as installed since 2026-12-07 cannot run TreeCluster**: `basic`
-  solves to Python 1.6 (*The 3.6.0 release check*). Fixed in `master` since
-  2026-12-09; broken for every fresh 3.5.2 install until 3.6.0 is published.
-- **Moving CompareM2 re-runs CarveMe, GTDB-Tk and Panaroo** in an existing
+- **The TUI can show a failed step as done**, when Snakemake still has other
+  work to start: the row reads `done` and the count of failures is missing. The
+  exit code is right. Reproduced 2027-01-01 with real Snakemake, not fixed:
+  [#168](https://github.com/cmkobel/CompareM2/issues/168).
+- **One genome on its own always exits 1**, because Mashtree and Panaroo need
+  two (*Small sets and one bad genome*). Documented, and nothing refuses or
+  skips them.
+- **GTDB-Tk fails on any set with a novel bacterium**, on a machine with less
+  than about 304 GB, in 3.6.1 and earlier with GTDB-Tk 2.9 installed. **Fixed
+  2026-12-28, unreleased** (*GTDB-Tk places genomes*). Until then,
+  `--set gtdbtk--gplace_max_memory=16G` does the same.
+- ~~**3.5.2 as installed since 2026-12-07 cannot run TreeCluster**~~: `basic`
+  solved to Python 1.6 (*The 3.6.0 release check*). **Fixed for new installs
+  since 2026-12-22T08:45Z**, when bioconda published 3.6.1, straight after
+  3.5.2.
+- ~~**Moving CompareM2 re-runs CarveMe, GTDB-Tk and Panaroo**~~ in an existing
   output directory, and biosynthesis, snp-dists and FastTree after them.
-  Their commands name absolute paths into the installed package and the
-  Python running it. Found in the 3.6.0 release check; an in-place upgrade
-  is unaffected. Not fixed.
-- **Bakta's database download has no retry for NCBI**: `bakta_db` refreshes
+  Their commands named absolute paths into the installed package and the
+  Python running it. Found in the 3.6.0 release check. **Fixed 2026-12-28,
+  unreleased.** The first upgrade to it re-runs those tools once more.
+- ~~**Bakta's database download has no retry for NCBI**~~: `bakta_db` refreshes
   AMRFinderPlus from NCBI after its own download, and that failed once in
-  the 3.6.0 release check and worked on the re-run. Outside a cluster
-  profile nothing retries, so Bakta and everything after it miss that run.
-  Not fixed.
+  the 3.6.0 release check and worked on the re-run. **All four downloads are
+  tried twice more since 2026-12-28, unreleased.** Tested with real Snakemake
+  over a fetch made to fail once, and never over a real NCBI failure.
 - ~~**CarveMe does not build from a fresh solve**~~ **Fixed 2026-09-24, and
   shipping in 3.5.1, since 3.5.0 was never published. Still broken in the
   published 3.4.0 until then.** Reconfirmed on a fresh `--setup` of 3.4.0 on

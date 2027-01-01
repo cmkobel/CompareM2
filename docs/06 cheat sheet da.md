@@ -1,7 +1,9 @@
 # Snydeark til CompareM2
 
-Kun Linux. `cm2` er et alias for `comparem2` overalt. I et git-checkout eller et
-pixi-workspace skal hver kommando nedenfor læses som `pixi run comparem2 …`.
+Understøttet på Linux på x86-64. På arm, både Linux og macOS, kører det med en
+advarsel, der nævner de værktøjer, som vides at fejle dér. `cm2` er et alias for
+`comparem2` overalt. I et git-checkout eller et pixi-workspace skal hver kommando
+nedenfor læses som `pixi run comparem2 …`.
 
 ## 1. Peg på genomerne
 
@@ -113,7 +115,7 @@ der faktisk køres.
 
 ---
 
-*Oversat fra `docs/06 cheat sheet.md`, CompareM2 v3.4.0, 22. september 2026.
+*Oversat fra `docs/06 cheat sheet.md`, CompareM2 v3.6.1, 1. januar 2027.
 Kommandoer, flag, stier og programmets egne udskrifter står uoversat, fordi det
 er dem, du skal skrive og læse på skærmen. Som PDF til udlevering:
 [`CHEATSHEET.da.pdf`](assets/CHEATSHEET.da.pdf), to A4-sider, gentegnet med

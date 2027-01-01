@@ -85,7 +85,8 @@ Declarative specs, generated workflow. There is no hand-written Snakefile.
 src/comparem2/
   tools.py      the contract: Tool, View, Database, Context, Registry, Scope
   catalogue.py  the 14 Tool specs — command lines and outputs. THE source of truth.
-  guidance.py   what each tool does and how to read its output, for the report
+  guidance.py   what each tool does and how to read its output, for the report,
+                and which files it leaves, for docs/22 (docs/generate.py)
   snakefile.py  generates a Snakefile (and envs/*.yaml) from the specs
   cli.py        argument parsing, input canonicalisation, hands off to Snakemake
   runner.py     drives Snakemake via its API, emits structured events
@@ -159,7 +160,7 @@ move.
 
 ### Testing
 
-`tests/unit/test_v3.py`, 445 tests, ~35 s. This is the primary instrument: the
+`tests/unit/test_v3.py`, 450 tests, ~37 s. This is the primary instrument: the
 codebase is a generator, and a wrong wildcard produces a Snakefile that parses
 cleanly and builds the wrong DAG, which an end-to-end run catches slowly if at
 all. CI (`.github/workflows/unit.yaml`) runs it on 3.11–3.13 without pixi.
@@ -187,7 +188,7 @@ find nothing to do. Its `gtdbtk` job runs, on all three runners, `--until gtdbtk
 trimmed GTDB that `tests/environments/gtdb_mock.sh` builds, published as the
 `ci-data` release asset; `check.py gtdbtk` requires the four test genomes to
 come out as the real 60.8 GB package classifies them. That covers the ANI
-screen only — prodigal, hmmer and pplacer are never reached. Those two jobs
+screen only — prodigal, hmmer and gPlace are never reached. Those two jobs
 are the only CI that runs the generated rules. For a machine CI cannot stand in
 for — macOS on the laptop, Linux at 16 KiB pages — `tests/environments/arm_probe.sh`
 runs the pipeline whole, with `--keep-going`, and sets its numbers beside

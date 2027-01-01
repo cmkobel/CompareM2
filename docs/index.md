@@ -30,8 +30,8 @@ comparem2 bins/*.fa --until mimag
 ```
 
 That runs CheckM2 and Bakta and nothing else, so it skips GTDB-Tk's 60.8 GB
-download. It needs CheckM2's database (1.7 GB) and Bakta's, which is
-unmeasured. [Views](20 usage.md#views) has the details.
+download. It needs CheckM2's database (1.7 GB) and Bakta's light one (1.3 GB,
+by Bakta's own documentation). [Views](20 usage.md#views) has the details.
 
 ## Built for many genomes at once
 
@@ -79,5 +79,7 @@ plasmids and needs no databases.
   - [An example report](07 an example report.md): a real run, all 14 tools
   - [Installation](10 installation.md): conda, pixi, databases, HPC
   - [Usage](20 usage.md): the CLI, the TUI, passthrough parameters
+  - [Output files](22 output files.md): what each tool leaves on disk
+  - [Troubleshooting](25 troubleshooting.md): when a run fails
   - [What analyses does it do](30 what analyses does it do.md): the 14 tools
   - [Citing](99 citation.md): CompareM2 and every tool it runs

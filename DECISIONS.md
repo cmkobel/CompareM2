@@ -4329,6 +4329,8 @@ the PDF needs pandoc and Chrome, neither on the machine this was done on, and
 changing the CSS alone would leave it disagreeing with the PDF it describes.
 Its header comment says so; switch both together.
 
+> **Done 2027-01-01.** The sheet and the PDF are green, rebuilt together.
+
 `docs/assets/example-report.html` was patched again, not re-rendered — the
 method and the counts are in `STATUS.md`.
 
@@ -4947,3 +4949,125 @@ So 3.6.1, which is 3.6.0 plus the layout. Bioconda can go from 3.5.2
 straight to 3.6.1; the 3.6.0 update PR could not be closed from this side,
 since a bot's PR there closes only for bioconda members.
 
+## 2026-12-28 — GTDB-Tk's placement is limited to 16 GB, and 2.9 is the floor
+
+The placement run that *no ceiling below gPlace* (2026-12-10) owed. No
+CompareM2 run had placed a genome before: every test genome was settled by the
+ANI screen. As the rule stood, seven genomes with no species in R232 took the
+whole job down. gPlace asked for 303.7 GiB for the bacterial tree, the kernel
+of a 125 GB machine refused, and `classify_wf` exited 1, so the genomes the ANI
+screen had already named lost their names too (STATUS.md, *GTDB-Tk places
+genomes*).
+
+**The rule passes `--gplace_max_memory 16G`, as a `params` default**, so
+`--set gtdbtk--gplace_max_memory=64G` replaces it. The plan's candidate was
+56G, just under the documentation's SLURM example. Measurement chose lower.
+The summary and both trees are byte-identical at 16, 32 and 64 GB, 16 was no
+slower with 6 queries or with 500, and GTDB-Tk needs about 16 GB for its ANI
+screen and its alignment before placement starts. So a higher limit costs a
+smaller machine the run and buys nobody anything.
+
+**The floor moves to `gtdbtk>=2.9` in the same change, because the flag needs
+it.** An environment is addressed by its spec. With the spec unchanged, an
+upgraded install would reuse the 2.7.2 or 2.8.0 it already has, which stop on
+an argument they do not know.
+
+Rejected:
+
+- **A limit worked out from the machine.** It would put the machine in the
+  command line, so the same run on two nodes would have two commands and
+  re-run. More memory changes neither the answer nor the time.
+- **`mem_mb` on the rule.** It would override what a site's profile says for
+  gtdbtk, as a per-rule `retries:` would have (2026-10-09). With the limit in
+  place, the documented 64,000 MB is ample. No cluster run has checked it.
+
+## 2026-12-28 — the install path leaves the shell text
+
+Found by the 3.6.0 release check: the same output directory, asked for by a
+CompareM2 installed somewhere else, re-ran CarveMe, GTDB-Tk and Panaroo as
+*"Code has changed since last execution"*, and biosynthesis, snp-dists and
+FastTree after them. Four rules run our own code by absolute path, and
+Snakemake's `code` trigger compares the shell text. A new environment for each
+release is an ordinary way to install, so this is not a rare case.
+
+**The Snakefile now defines `COMPAREM2_PYTHON` and `COMPAREM2_DIR` at the top,
+and the rules say `{COMPAREM2_PYTHON:q}` and `{COMPAREM2_DIR:q}/steps.py`.**
+Snakemake compares `rule.shellcmd`, which is the text before substitution. The
+command that runs is unchanged. `snakefile._word` does it to any argument that
+is our interpreter or lies in our package, so `catalogue.py` still names real
+paths and no tool is special.
+
+**It costs one more re-run of those tools, on the first upgrade**, since their
+text changes this once. GTDB-Tk's changes in the same release anyway, with the
+memory limit above, and that is why the two ship together.
+
+What it gives up: a new version of `carve_scip.py` or `biosynthesis.py` no
+longer re-runs by the accident of living at a new path. It never did after an
+in-place upgrade. A change to one that should reach old results has to change
+the command as well.
+
+Rejected:
+
+- **Copying the scripts into `<output>/.comparem2/`.** The interpreter's path
+  would still be in the text.
+- **Environment variables.** They would have to survive every executor, and a
+  Snakefile variable is defined wherever the Snakefile is read.
+- **Dropping `code` from the triggers.** Rejected on 2026-10-12, for the same
+  reason: real fixes would stop reaching old results.
+
+## 2026-12-28 — a failed download is tried twice more
+
+`bakta_db` ends by refreshing its AMRFinderPlus data from NCBI. In the 3.6.0
+release check that step failed after 1.34 GB had been fetched and checked, and
+worked by hand minutes later. Nothing tried again, so Bakta and everything that
+reads it were lost to that run.
+
+**The four download rules carry `retries: 2`.** The decision of 2026-10-09
+stands for the tools: locally, a tool's failure is its input's. A download's is
+mostly a server's. The objection to a per-rule `retries:` was that it overrides
+the profile. It does here too, for four rules that never enter the queue.
+
+A retry of Bakta fetches the 1.34 GB again, because `bakta_db` has no way to
+repeat only its last step. GTDB resumes (`curl -C -`).
+
+## 2027-01-01 — the TUI picture is an SVG, and the cheat sheet's recipe names the site
+
+From a review of the documentation. Most of it was facts that had drifted, and
+those are only fixed. Two choices are worth recording.
+
+**`docs/assets/tui.svg` is drawn by the interface itself, not photographed.**
+Textual's `export_screenshot` writes SVG, which is text. So
+`test_public_files_hold_nothing_meant_for_internal` reads it like any other
+file, where it has to skip a PNG, and a diff shows what changed. It is a frame
+of a real run on thylakoid: `cli.main` with `--tui`, and `ComparemTUI.run`
+replaced by `run_test` at 112 by 37. The run was inside `unshare -Urm`, with the
+real directories bind-mounted at `/home/you` and `/srv/comparem2-databases`, so
+the paths on screen are placeholders and nothing was edited
+afterwards except the web-font rules, which were removed. Take the next one the
+same way.
+
+**The print recipe rewrites relative links to the documentation's address.**
+Chrome writes a relative link into a PDF as a `file://` address on the machine
+that printed it, so those links were dead for everyone who was handed the sheet.
+The `sed` is in the header of `docs/assets/cheatsheet-print.css`.
+
+**README.md and `docs/` no longer give a test count.** Three files gave three
+numbers. `CLAUDE.md` keeps the one that is maintained.
+
+## 2027-01-01 — output files are described in `guidance.py`, and troubleshooting is by hand
+
+Nothing in `docs/` named `gtdbtk.summary.tsv` or `quality_report.tsv`.
+
+**`Guidance.files` holds the descriptions, and `docs/22 output files.md` is
+generated from it.** A test requires every output a spec declares to be there,
+so a new tool cannot ship without them. It sits in `guidance.py` and not on the
+`Tool` spec because it is prose about a result, and nothing that builds the
+workflow reads it. The report does not show it. Files that are not declared
+outputs, such as Bakta's GenBank file, are listed only after being seen in a real
+run.
+
+**`docs/25 troubleshooting.md` is written by hand**, and its failures were
+produced on purpose (STATUS.md, *Small sets and one bad genome*). That changed
+the advice. The draft said to look for the first `Error in rule`. Snakemake
+repeats every failure at the end, not in the order they happened, and never lists
+the tools that were only waiting, so the page says to read that list.
